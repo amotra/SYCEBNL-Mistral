@@ -39,7 +39,7 @@ interface NavSection {
         </nav>
 
         <div class="sidebar-footer">
-          <span class="user">{{ session.entityName() || 'Aucune entité' }}</span>
+          <span class="user">{{ session.entityName() || 'Aucune entité' }}@if (session.fiscalYearCode()) {<b> · {{ session.fiscalYearCode() }}</b>}</span>
           <p-button
             label="Déconnexion"
             icon="pi pi-sign-out"
