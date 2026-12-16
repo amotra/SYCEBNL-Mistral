@@ -16,6 +16,8 @@ import { PayrollModule } from './paie/payroll.module';
 
 import { GrantsModule } from './projets/grants.module';
 
+import { RegistryModule } from './registre/registry.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -34,6 +36,8 @@ import { GrantsModule } from './projets/grants.module';
     PayrollModule,
 
     GrantsModule,
+
+    RegistryModule,
   ],
 })
 export class AppModule {}
