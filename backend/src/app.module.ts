@@ -18,6 +18,8 @@ import { GrantsModule } from './projets/grants.module';
 
 import { RegistryModule } from './registre/registry.module';
 
+import { MembersModule } from './membres/members.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -38,6 +40,8 @@ import { RegistryModule } from './registre/registry.module';
     GrantsModule,
 
     RegistryModule,
+
+    MembersModule,
   ],
 })
 export class AppModule {}

@@ -1,0 +1,43 @@
+// Module membres & cotisations — adhérents de l'entité et encaissement des cotisations
+// Références comptables SYCEBNL : 411 Adhérents (tiers), 701 Cotisations des adhérents,
+// 521 Banques, 571 Caisse. La cotisation est un produit encaissé directement ;
+// le suivi des adhérents est séparé de la facturation clients (module ventes).
+
+model Member {
+  id            String    @id @default(cuid())
+  tenantId      String
+  entityId      String
+  code          String
+  firstName     String
+  lastName      String
+  email         String?
+  phone         String?
+  category      String    @default("MEMBRE")
+  admissionDate DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  contributions MemberContribution[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId])
+}
+
+model MemberContribution {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  entityId           String
+  memberId           String
+  label              String
+  amount             Float
+  revenueAccountCode String    @default("701")
+  paymentAccountCode String    @default("571")
+  receiptNumber      String?
+  entryId            String?
+  receivedAt         DateTime?
+  createdAt          DateTime  @default(now())
+
+  member Member @relation(fields: [memberId], references: [id])
+
+  @@index([tenantId, entityId, memberId])
+}
