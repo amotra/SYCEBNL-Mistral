@@ -1,0 +1,58 @@
+// Module achats & fournisseurs — factures fournisseurs, paiements, balance âgée
+// Références comptables SYCEBNL : 401 Fournisseurs de stocks et de services (4011),
+// 52 Banques, 60 Achats, 61 Services extérieurs, 62 Autres services extérieurs,
+// 4452 TVA déductible (si assujettie).
+
+model Supplier {
+  id           String   @id @default(cuid())
+  tenantId     String
+  entityId     String
+  code         String
+  name         String
+  contactEmail String?
+  contactPhone String?
+  accountCode  String   @default("4011")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  invoices PurchaseInvoice[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId])
+}
+
+model PurchaseInvoice {
+  id            String    @id @default(cuid())
+  tenantId      String
+  entityId      String
+  supplierId    String
+  invoiceNumber String
+  invoiceDate   DateTime
+  dueDate       DateTime?
+  totalHT       Float
+  totalTTC      Float
+  status        String    @default("DRAFT")
+  entryId       String?
+  paidAmount    Float     @default(0)
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  supplier Supplier               @relation(fields: [supplierId], references: [id])
+  lines    PurchaseInvoiceLine[]
+
+  @@unique([tenantId, entityId, invoiceNumber])
+  @@index([tenantId, entityId, status])
+}
+
+model PurchaseInvoiceLine {
+  id          String  @id @default(cuid())
+  tenantId    String
+  invoiceId   String
+  accountCode String
+  label       String
+  amount      Float
+
+  invoice PurchaseInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([tenantId, invoiceId])
+}
