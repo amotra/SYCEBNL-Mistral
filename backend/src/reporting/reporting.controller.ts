@@ -1,9 +1,12 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { RequestUser } from '../auth/jwt-auth.guard';
 import { ReportingService } from './reporting.service';
 import { AnnexesService } from './annexes.service';
+import { DashboardService } from './dashboard.service';
+import { ExportsService } from './exports.service';
 
 @Controller('reports')
 @UseGuards(JwtAuthGuard)
@@ -11,7 +14,51 @@ export class ReportingController {
   constructor(
     private readonly reporting: ReportingService,
     private readonly annexesService: AnnexesService,
+    private readonly dashboardService: DashboardService,
+    private readonly exports: ExportsService,
   ) {}
+
+  @Get('dashboard')
+  dashboard(
+    @Query('entityId') entityId: string,
+    @Query('fiscalYearId') fiscalYearId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.dashboardService.kpis(user.tenantId, entityId, fiscalYearId);
+  }
+
+  @Get('pdf')
+  async pdf(
+    @Query('name') name: string,
+    @Query('entityId') entityId: string,
+    @Query('fiscalYearId') fiscalYearId: string,
+    @Query('donorId') donorId: string | undefined,
+    @Res() res: Response,
+    @CurrentUser() user: RequestUser,
+  ) {
+    const { buffer, filename } = await this.exports.pdf(user.tenantId, name, entityId, fiscalYearId, donorId || undefined);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    });
+    res.end(buffer);
+  }
+
+  @Get('excel')
+  async excel(
+    @Query('entityId') entityId: string,
+    @Query('fiscalYearId') fiscalYearId: string,
+    @Query('donorId') donorId: string | undefined,
+    @Res() res: Response,
+    @CurrentUser() user: RequestUser,
+  ) {
+    const { buffer, filename } = await this.exports.excel(user.tenantId, entityId, fiscalYearId, donorId || undefined);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    });
+    res.end(buffer);
+  }
 
   @Get('bilan')
   bilan(

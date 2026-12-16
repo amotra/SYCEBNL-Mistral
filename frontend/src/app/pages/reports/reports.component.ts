@@ -43,6 +43,15 @@ interface TerDto {
     @if (!store.entity() || !store.fiscalYearId()) {
       <p-card><p>Sélectionnez une entité et un exercice.</p></p-card>
     } @else {
+      <div class="export-bar" style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+        <p-button label="PDF — {{ tab === 'bilan' ? 'Bilan' : tab === 'cr' ? 'Compte de résultat' : 'Tableau emplois-ressources' }}" icon="pi pi-file-pdf" severity="danger" [outlined]="true" (onClick)="exportPdf(tab === 'bilan' ? 'bilan' : tab === 'cr' ? 'compte-de-resultat' : 'tableau-emplois-ressources')" />
+        @if (store.entity()?.system === 'SMT') {
+          <p-button label="PDF — Annexes SMT" icon="pi pi-file-pdf" severity="danger" [outlined]="true" (onClick)="exportPdf('annexes-smt')" />
+        } @else {
+          <p-button label="PDF — Annexes" icon="pi pi-file-pdf" severity="danger" [outlined]="true" (onClick)="exportPdf('annexes')" />
+        }
+        <p-button label="Excel (multi-feuilles)" icon="pi pi-file-excel" severity="success" [outlined]="true" (onClick)="exportExcel()" />
+      </div>
       <p-selectButton [options]="tabs" optionLabel="label" optionValue="value" [(ngModel)]="tab" />
       @switch (tab) {
         @case ('bilan') {
@@ -158,5 +167,23 @@ export class ReportsComponent implements OnInit {
     this.api.report<BilanDto>('bilan', entity.id, fy).subscribe((b) => this.bilan.set(b));
     this.api.report<CompteResultatDto>('compte-de-resultat', entity.id, fy).subscribe((c) => this.cr.set(c));
     this.api.report<TerDto>('tableau-emplois-ressources', entity.id, fy).subscribe((t) => this.ter.set(t));
+  }
+
+  exportPdf(name: string) {
+    const entity = this.store.entity();
+    const fy = this.store.fiscalYearId();
+    if (!entity || !fy) return;
+    this.api.downloadReport('pdf', entity.id, fy, name).then((buf) =>
+      this.api.saveFile(buf, `sycebnl-${name}-${entity.name.replace(/\s+/g, '-')}.pdf`, 'application/pdf'),
+    );
+  }
+
+  exportExcel() {
+    const entity = this.store.entity();
+    const fy = this.store.fiscalYearId();
+    if (!entity || !fy) return;
+    this.api.downloadReport('excel', entity.id, fy).then((buf) =>
+      this.api.saveFile(buf, `sycebnl-etats-${entity.name.replace(/\s+/g, '-')}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+    );
   }
 }
