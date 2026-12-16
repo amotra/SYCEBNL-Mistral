@@ -138,7 +138,7 @@ export class DonorRegistryService {
     };
     const lines: string[] = [];
     lines.push(q(`Registre des donateurs — ${entity.name}`));
-    lines.push(q('NINEA :') + ';' + q(''));
+    lines.push(q('NINEA :') + ';' + q(entity.ninea ?? ''));
     lines.push(q('Exercice :') + ';' + q(fiscalYearId ?? 'tout historique'));
     lines.push(q('Adresse :') + ';' + q([entity.address, entity.city, entity.country].filter(Boolean).join(', ')));
     lines.push(q('Cote / Paraphe Folio : __________'));
