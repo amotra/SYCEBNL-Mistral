@@ -1,0 +1,23 @@
+// Module registre des entités — registre légal et administratif selon le type d'entité
+// ASSOCIATION : membres, résolutions AG/CA, dons, cotisations
+// ORDRE_PROFESSIONNEL : inscriptions au tableau, discipline, cotisations
+// ONG_PROJET : conventions, résolutions, personnel clé
+
+model RegistryEntry {
+  id              String   @id @default(cuid())
+  tenantId        String
+  entityId        String
+  type            String
+  reference       String
+  entryDate       DateTime
+  title           String
+  description     String?
+  person          String?
+  amount          Float?
+  documentRef     String?
+  createdByUserId String?
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantId, entityId, reference])
+  @@index([tenantId, entityId, type, entryDate])
+}

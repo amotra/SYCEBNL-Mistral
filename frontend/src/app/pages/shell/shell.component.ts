@@ -15,6 +15,16 @@ import { SessionStore } from '../../core/session.store';
         <a routerLink="/entities" routerLinkActive="active">Entités EBNL</a>
         <a routerLink="/fiscal-years" routerLinkActive="active">Exercices</a>
         <a routerLink="/entries" routerLinkActive="active">Saisie & Journaux</a>
+        <a routerLink="/immobilisations" routerLinkActive="active">Immobilisations</a>
+        <a routerLink="/achats" routerLinkActive="active">Achats & Fournisseurs</a>
+        <a routerLink="/ventes" routerLinkActive="active">Ventes & Clients</a>
+        <a routerLink="/stocks" routerLinkActive="active">Stocks & Dons</a>
+        <a routerLink="/paie" routerLinkActive="active">Paie & RH</a>
+        <a routerLink="/projets" routerLinkActive="active">Projets & Bailleurs</a>
+        <a routerLink="/membres" routerLinkActive="active">Membres & Cotisations</a>
+        <a routerLink="/registre" routerLinkActive="active">Registre des entités</a>
+        <a routerLink="/annexes" routerLinkActive="active">Annexes</a>
+        <a routerLink="/rapport-bailleur" routerLinkActive="active">Rapport bailleur</a>
         <a routerLink="/closing" routerLinkActive="active">Clôture</a>
         <a routerLink="/reports" routerLinkActive="active">États financiers</a>
         <div class="spacer"></div>

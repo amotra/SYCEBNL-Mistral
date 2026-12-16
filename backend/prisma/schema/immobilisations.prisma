@@ -1,0 +1,40 @@
+// Module Immobilisations — SYCEBNL classe 2
+// Les colonnes tenantId / entityId ne portent pas de relation FK ici :
+// chaque fichier de schéma de module reste indépendant pour fusionner sans conflit.
+
+model FixedAsset {
+  id              String   @id @default(cuid())
+  tenantId        String
+  entityId        String
+  code            String
+  label           String
+  accountCode     String
+  category        String   @default("MATERIEL")
+  acquisitionDate DateTime
+  amount          Decimal  @db.Decimal(18, 2)
+  usefulLifeYears Int      @default(5)
+  donorId         String?
+  projectId       String?
+  status          String   @default("IN_SERVICE")
+  disposalDate    DateTime?
+  disposalAmount  Decimal? @db.Decimal(18, 2)
+  createdAt       DateTime @default(now())
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId, status])
+  @@map("fixed_assets")
+}
+
+model AmortizationEntry {
+  id           String   @id @default(cuid())
+  tenantId     String
+  entityId     String
+  fiscalYearId String
+  assetId      String
+  amount       Decimal  @db.Decimal(18, 2)
+  entryId      String?
+  createdAt    DateTime @default(now())
+
+  @@unique([tenantId, fiscalYearId, assetId])
+  @@map("amortization_entries")
+}
