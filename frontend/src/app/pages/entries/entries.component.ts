@@ -35,7 +35,7 @@ interface DraftLine extends EntryLineDto {
         <p-card header="Nouvelle écriture">
           <div class="row">
             <p-select [(ngModel)]="journalCode" [options]="journals()" optionLabel="label" optionValue="code" placeholder="Journal" styleClass="w-full" />
-            <p-datepicker [(ngModel)]="date" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date" />
+            <p-datepicker [(ngModel)]="date" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date" />
           </div>
           <div class="field"><input pInputText [(ngModel)]="description" placeholder="Libellé de l'écriture" /></div>
           <div class="field"><input pInputText [(ngModel)]="pieceNumber" placeholder="N° pièce (optionnel)" /></div>

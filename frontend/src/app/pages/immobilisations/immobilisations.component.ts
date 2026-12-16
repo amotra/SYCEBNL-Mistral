@@ -28,7 +28,7 @@ import { SessionStore } from '../../core/session.store';
           <div class="field"><input pInputText [(ngModel)]="code" placeholder="Code (ex. IMO-001)" /></div>
           <div class="field"><input pInputText [(ngModel)]="label" placeholder="Libellé" /></div>
           <div class="field"><input pInputText [(ngModel)]="accountCode" placeholder="Compte (ex. 222)" /></div>
-          <div class="field"><p-datepicker [(ngModel)]="acquisitionDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date d'acquisition" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="acquisitionDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date d'acquisition" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="amount" placeholder="Montant" mode="decimal" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="usefulLifeYears" placeholder="Durée (années)" mode="decimal" [min]="1" /></div>
           <div class="field">
@@ -80,7 +80,7 @@ import { SessionStore } from '../../core/session.store';
 
       @if (disposalAsset()) {
         <p-card [header]="'Cession — ' + disposalAsset()!.label">
-          <div class="field"><p-datepicker [(ngModel)]="disposalDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date de cession" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="disposalDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date de cession" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="disposalAmount" placeholder="Produit de cession" mode="decimal" /></div>
           <div class="field"><input pInputText [(ngModel)]="paymentAccountCode" placeholder="Compte de trésorerie (ex. 521)" /></div>
           <p-button label="Enregistrer la cession" severity="warn" (onClick)="confirmDisposal()" [loading]="busy()" />

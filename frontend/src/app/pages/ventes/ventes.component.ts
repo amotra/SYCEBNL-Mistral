@@ -46,7 +46,7 @@ interface LineForm { accountCode: string; label: string; amount: number; }
             @for (c of clients(); track c.id) { <option [value]="c.id">{{ c.code }} — {{ c.name }}</option> }
           </select>
           <input pInputText [(ngModel)]="invoiceNumber" placeholder="N° facture" />
-          <p-datepicker [(ngModel)]="invoiceDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date facture" />
+          <p-datepicker [(ngModel)]="invoiceDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date facture" />
         </div>
         <p-table [value]="lines()" dataKey="idx">
           <ng-template pTemplate="header"><tr><th>Compte de produit</th><th>Libellé</th><th>Montant HT</th></tr></ng-template>
@@ -87,7 +87,7 @@ interface LineForm { accountCode: string; label: string; amount: number; }
       @if (payInvoice()) {
         <p-card [header]="'Encaissement — ' + payInvoice()!.invoiceNumber">
           <div class="row">
-            <p-datepicker [(ngModel)]="payDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date paiement" />
+            <p-datepicker [(ngModel)]="payDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date paiement" />
             <p-inputNumber [(ngModel)]="payAmount" mode="decimal" placeholder="Montant" />
             <input pInputText [(ngModel)]="payAccount" placeholder="Compte (521/571)" />
           </div>
