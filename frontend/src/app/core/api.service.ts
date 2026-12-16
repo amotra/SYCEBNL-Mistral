@@ -48,6 +48,69 @@ export interface ChecklistDto {
   checks: Array<{ label: string; ok: boolean; blocking?: boolean }>;
 }
 
+export interface FixedAssetDto {
+  id: string; code: string; label: string; accountCode: string; category: string;
+  acquisitionDate: string; amount: number; usefulLifeYears: number;
+  donorId: string | null; projectId: string | null; status: string;
+  disposalDate: string | null; disposalAmount: number | null;
+}
+
+export interface ScheduleRowDto { year: number; startDate: string; endDate: string; baseAmount: number; amortization: number; cumulative: number; netValue: number; }
+
+export interface SupplierDto { id: string; code: string; name: string; contactEmail: string | null; accountCode: string; isActive: boolean; }
+export interface ClientDto { id: string; code: string; name: string; contactEmail: string | null; accountCode: string; isActive: boolean; }
+export interface PurchaseInvoiceDto {
+  id: string; supplierId: string; invoiceNumber: string; invoiceDate: string; dueDate: string | null;
+  totalHT: number; totalTTC: number; status: string; paidAmount: number; paidAt: string | null;
+  supplier?: { name: string }; lines?: Array<{ accountCode: string; label: string; amount: number }>;
+}
+export interface ClientInvoiceDto {
+  id: string; clientId: string; invoiceNumber: string; invoiceDate: string; dueDate: string | null;
+  totalHT: number; totalTTC: number; status: string; paidAmount: number; paidAt: string | null;
+  client?: { name: string }; lines?: Array<{ accountCode: string; label: string; amount: number }>;
+}
+
+export interface StockItemDto { id: string; code: string; label: string; stockAccountCode: string; unit: string; quantity: number; unitCost: number; isActive: boolean; }
+export interface StockMovementDto {
+  id: string; itemId: string; type: string; reason: string; quantity: number; unitCost: number;
+  totalValue: number; movementDate: string; counterparty: string | null;
+  item?: { code: string; label: string; unit: string };
+}
+
+export interface EmployeeDto { id: string; code: string; firstName: string; lastName: string; position: string | null; grossMonthlySalary: number; hireDate: string | null; isActive: boolean; }
+export interface PayrollPeriodDto {
+  id: string; code: string; year: number; month: number; status: string;
+  entryId: string | null; paymentEntryId: string | null; socialEntryId: string | null;
+}
+export interface PayslipDto { id: string; employeeId: string; grossSalary: number; cnssEmployee: number; cnssEmployer: number; its: number; netSalary: number; employee?: { code: string; firstName: string; lastName: string }; }
+export interface PayrollAllocationDto { projectId?: string; donorId?: string; percentage: number; }
+
+export interface ProjectDto { id: string; code: string; name: string; startDate: string | null; endDate: string | null; isActive: boolean; }
+export interface DonorDto { id: string; code: string; name: string; kind: string; }
+export interface FundingGrantDto {
+  id: string; grantNumber: string; category: string; currency: string; originalAmount: number | null;
+  exchangeRate: number | null; totalAmount: number; receivedAmount: number; status: string;
+  donorId: string; projectId: string; startDate: string | null; endDate: string | null;
+}
+export interface DonorRegistryEntryDto {
+  id: string; ordinal: number; receivedAt: string; donorName: string; donorType: string;
+  registrationNumber: string | null; domicile: string | null; country: string | null; email: string | null;
+  nature: string; natureDetail: string | null; liberationMode: string | null; originalCurrency: string | null;
+  originalAmount: number | null; valorizationXof: number; allocation: string; projectId: string | null;
+  conventionRef: string | null; accountingPieceRef: string | null; signatureName: string | null;
+}
+
+export interface MemberDto { id: string; code: string; firstName: string; lastName: string; email: string | null; phone: string | null; category: string; admissionDate: string | null; isActive: boolean; }
+export interface MemberContributionDto {
+  id: string; memberId: string; label: string; amount: number; receiptNumber: string | null;
+  receivedAt: string | null; member?: { code: string; firstName: string; lastName: string };
+}
+
+export interface RegistryEntryDto {
+  id: string; type: string; reference: string; entryDate: string; title: string;
+  description: string | null; person: string | null; amount: number | null; documentRef: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -120,5 +183,270 @@ export class ApiService {
     return this.http.get<T>(`/api/reports/${name}`, {
       params: { entityId, fiscalYearId },
     });
+  }
+
+  // ===== Immobilisations =====
+  assets(entityId: string): Observable<FixedAssetDto[]> {
+    return this.http.get<FixedAssetDto[]>('/api/assets', { params: { entityId } });
+  }
+
+  createAsset(input: Record<string, unknown>) {
+    return this.http.post<FixedAssetDto>('/api/assets', input);
+  }
+
+  assetSchedule(id: string): Observable<ScheduleRowDto[]> {
+    return this.http.get<ScheduleRowDto[]>(`/api/assets/${id}/schedule`);
+  }
+
+  disposeAsset(id: string, input: { disposalDate: string; disposalAmount: number; paymentAccountCode: string }) {
+    return this.http.post(`/api/assets/${id}/disposal`, input);
+  }
+
+  runAmortizations(input: { entityId: string; fiscalYearId: string }) {
+    return this.http.post('/api/assets/amortizations/run', input);
+  }
+
+  // ===== Achats / fournisseurs =====
+  suppliers(entityId: string): Observable<SupplierDto[]> {
+    return this.http.get<SupplierDto[]>('/api/purchases/suppliers', { params: { entityId } });
+  }
+
+  createSupplier(input: Record<string, unknown>) {
+    return this.http.post<SupplierDto>('/api/purchases/suppliers', input);
+  }
+
+  purchaseInvoices(entityId: string): Observable<PurchaseInvoiceDto[]> {
+    return this.http.get<PurchaseInvoiceDto[]>('/api/purchases/invoices', { params: { entityId } });
+  }
+
+  createPurchaseInvoice(input: Record<string, unknown>) {
+    return this.http.post<PurchaseInvoiceDto>('/api/purchases/invoices', input);
+  }
+
+  validatePurchaseInvoice(id: string) {
+    return this.http.post<PurchaseInvoiceDto>(`/api/purchases/invoices/${id}/validate`, {});
+  }
+
+  payPurchaseInvoice(id: string, input: { paymentDate: string; amount: number; paymentAccountCode: string }) {
+    return this.http.post(`/api/purchases/invoices/${id}/pay`, input);
+  }
+
+  purchaseAging(entityId: string) {
+    return this.http.get<Record<string, unknown>>('/api/purchases/aging', { params: { entityId } });
+  }
+
+  // ===== Ventes / clients =====
+  clients(entityId: string): Observable<ClientDto[]> {
+    return this.http.get<ClientDto[]>('/api/sales/clients', { params: { entityId } });
+  }
+
+  createClient(input: Record<string, unknown>) {
+    return this.http.post<ClientDto>('/api/sales/clients', input);
+  }
+
+  salesInvoices(entityId: string): Observable<ClientInvoiceDto[]> {
+    return this.http.get<ClientInvoiceDto[]>('/api/sales/invoices', { params: { entityId } });
+  }
+
+  createSalesInvoice(input: Record<string, unknown>) {
+    return this.http.post<ClientInvoiceDto>('/api/sales/invoices', input);
+  }
+
+  validateSalesInvoice(id: string) {
+    return this.http.post<ClientInvoiceDto>(`/api/sales/invoices/${id}/validate`, {});
+  }
+
+  paySalesInvoice(id: string, input: { paymentDate: string; amount: number; paymentAccountCode: string }) {
+    return this.http.post(`/api/sales/invoices/${id}/pay`, input);
+  }
+
+  // ===== Stocks & dons en nature =====
+  stockItems(entityId: string): Observable<StockItemDto[]> {
+    return this.http.get<StockItemDto[]>('/api/stocks/items', { params: { entityId } });
+  }
+
+  createStockItem(input: Record<string, unknown>) {
+    return this.http.post<StockItemDto>('/api/stocks/items', input);
+  }
+
+  stockMovements(entityId: string): Observable<StockMovementDto[]> {
+    return this.http.get<StockMovementDto[]>('/api/stocks/movements', { params: { entityId } });
+  }
+
+  stockIn(input: Record<string, unknown>) {
+    return this.http.post('/api/stocks/in', input);
+  }
+
+  stockOut(input: Record<string, unknown>) {
+    return this.http.post('/api/stocks/out', input);
+  }
+
+  stockReport(entityId: string, fiscalYearId?: string) {
+    return this.http.get<Record<string, unknown>>('/api/stocks/report', {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+    });
+  }
+
+  // ===== Paie / RH =====
+  employees(entityId: string): Observable<EmployeeDto[]> {
+    return this.http.get<EmployeeDto[]>('/api/payroll/employees', { params: { entityId } });
+  }
+
+  createEmployee(input: Record<string, unknown>) {
+    return this.http.post<EmployeeDto>('/api/payroll/employees', input);
+  }
+
+  payrollPeriods(entityId: string): Observable<PayrollPeriodDto[]> {
+    return this.http.get<PayrollPeriodDto[]>('/api/payroll/periods', { params: { entityId } });
+  }
+
+  createPayrollPeriod(input: Record<string, unknown>) {
+    return this.http.post<PayrollPeriodDto>('/api/payroll/periods', input);
+  }
+
+  payslips(periodId: string): Observable<PayslipDto[]> {
+    return this.http.get<PayslipDto[]>(`/api/payroll/periods/${periodId}/payslips`);
+  }
+
+  addPayslip(periodId: string, input: Record<string, unknown>) {
+    return this.http.post<PayslipDto>(`/api/payroll/periods/${periodId}/payslips`, input);
+  }
+
+  validatePayrollPeriod(id: string) {
+    return this.http.post(`/api/payroll/periods/${id}/validate`, {});
+  }
+
+  paySalaries(id: string, paymentAccountCode: string) {
+    return this.http.post(`/api/payroll/periods/${id}/pay`, { paymentAccountCode });
+  }
+
+  paySocialCharges(id: string, paymentAccountCode: string) {
+    return this.http.post(`/api/payroll/periods/${id}/pay-social`, { paymentAccountCode });
+  }
+
+  payrollPeriodReport(id: string) {
+    return this.http.get<Record<string, unknown>>(`/api/payroll/periods/${id}/report`);
+  }
+
+  payrollAnalyticReport(entityId: string, fiscalYearId?: string) {
+    return this.http.get<Record<string, unknown>>('/api/payroll/analytic-report', {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+    });
+  }
+
+  // ===== Projets & bailleurs =====
+  projects(entityId: string): Observable<ProjectDto[]> {
+    return this.http.get<ProjectDto[]>('/api/grants/projects', { params: { entityId } });
+  }
+
+  createProject(input: Record<string, unknown>) {
+    return this.http.post<ProjectDto>('/api/grants/projects', input);
+  }
+
+  donors(entityId: string): Observable<DonorDto[]> {
+    return this.http.get<DonorDto[]>('/api/grants/donors', { params: { entityId } });
+  }
+
+  createDonor(input: Record<string, unknown>) {
+    return this.http.post<DonorDto>('/api/grants/donors', input);
+  }
+
+  grants(entityId: string): Observable<FundingGrantDto[]> {
+    return this.http.get<FundingGrantDto[]>('/api/grants', { params: { entityId } });
+  }
+
+  createGrant(input: Record<string, unknown>) {
+    return this.http.post<FundingGrantDto>('/api/grants', input);
+  }
+
+  projectReport(projectId: string, entityId: string, fiscalYearId?: string) {
+    return this.http.get<Record<string, unknown>>(`/api/grants/report/project/${projectId}`, {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+    });
+  }
+
+  donorReport(donorId: string, entityId: string, fiscalYearId?: string) {
+    return this.http.get<Record<string, unknown>>(`/api/grants/report/donor/${donorId}`, {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+    });
+  }
+
+  // ===== Registre des donateurs (Art. 17) =====
+  donorRegistry(entityId: string, fiscalYearId?: string): Observable<DonorRegistryEntryDto[]> {
+    return this.http.get<DonorRegistryEntryDto[]>('/api/grants/donor-registry', {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+    });
+  }
+
+  createDonorRegistryEntry(input: Record<string, unknown>) {
+    return this.http.post<DonorRegistryEntryDto>('/api/grants/donor-registry', input);
+  }
+
+  donorRegistrySummary(entityId: string, fiscalYearId?: string) {
+    return this.http.get<Record<string, unknown>>('/api/grants/donor-registry/summary', {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+    });
+  }
+
+  donorRegistryExport(entityId: string, fiscalYearId?: string) {
+    return this.http.get('/api/grants/donor-registry/export', {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+      responseType: 'text',
+    });
+  }
+
+  // ===== Membres & cotisations =====
+  members(entityId: string): Observable<MemberDto[]> {
+    return this.http.get<MemberDto[]>('/api/members', { params: { entityId } });
+  }
+
+  createMember(input: Record<string, unknown>) {
+    return this.http.post<MemberDto>('/api/members', input);
+  }
+
+  contributions(entityId: string): Observable<MemberContributionDto[]> {
+    return this.http.get<MemberContributionDto[]>('/api/members/contributions', { params: { entityId } });
+  }
+
+  createContribution(input: Record<string, unknown>) {
+    return this.http.post<MemberContributionDto>('/api/members/contributions', input);
+  }
+
+  contributionsReport(entityId: string, fiscalYearId?: string) {
+    return this.http.get<Record<string, unknown>>('/api/members/contributions/report', {
+      params: fiscalYearId ? { entityId, fiscalYearId } : { entityId },
+    });
+  }
+
+  // ===== Registre des entités =====
+  registryEntries(entityId: string, type?: string): Observable<RegistryEntryDto[]> {
+    return this.http.get<RegistryEntryDto[]>('/api/registry', {
+      params: type ? { entityId, type } : { entityId },
+    });
+  }
+
+  createRegistryEntry(input: Record<string, unknown>) {
+    return this.http.post<RegistryEntryDto>('/api/registry', input);
+  }
+
+  deleteRegistryEntry(id: string) {
+    return this.http.delete(`/api/registry/${id}`);
+  }
+
+  registryExport(entityId: string) {
+    return this.http.get('/api/registry/export', {
+      params: { entityId },
+      responseType: 'text',
+    });
+  }
+
+  downloadCsv(name: string, content: string) {
+    const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 }
