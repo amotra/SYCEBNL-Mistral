@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
-import { IsDateString, IsInt, IsNumber, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
+import { IsArray, IsDateString, IsInt, IsNumber, IsOptional, IsString, Max, Min, MinLength, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { RequestUser } from '../auth/jwt-auth.guard';
@@ -53,6 +54,21 @@ class CreatePeriodDto {
   month!: number;
 }
 
+class AllocationDto {
+  @IsOptional()
+  @IsString()
+  projectId?: string;
+
+  @IsOptional()
+  @IsString()
+  donorId?: string;
+
+  @IsNumber()
+  @Min(0.01)
+  @Max(100)
+  percentage!: number;
+}
+
 class AddPayslipDto {
   @IsString()
   employeeId!: string;
@@ -78,6 +94,12 @@ class AddPayslipDto {
   @IsNumber()
   @Min(0)
   itsAmount?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AllocationDto)
+  allocations?: AllocationDto[];
 }
 
 class PayDto {
@@ -129,6 +151,15 @@ export class PayrollController {
   @Post('periods/:id/pay-social')
   paySocial(@Param('id') id: string, @Body() dto: PayDto, @CurrentUser() user: RequestUser) {
     return this.service.paySocial(user.tenantId, user.sub, id, dto.paymentAccountCode ?? '521');
+  }
+
+  @Get('analytic-report')
+  analyticReport(
+    @Query('entityId') entityId: string,
+    @Query('fiscalYearId') fiscalYearId: string | undefined,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.service.analyticReport(user.tenantId, entityId, fiscalYearId);
   }
 
   @Get('periods/:id/report')

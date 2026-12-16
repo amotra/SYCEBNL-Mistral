@@ -52,9 +52,24 @@ model Payslip {
   its           Float
   netSalary     Float
 
-  period   PayrollPeriod @relation(fields: [periodId], references: [id])
-  employee Employee      @relation(fields: [employeeId], references: [id])
+  period      PayrollPeriod       @relation(fields: [periodId], references: [id])
+  employee    Employee            @relation(fields: [employeeId], references: [id])
+  allocations PayslipAllocation[]
 
   @@unique([tenantId, periodId, employeeId])
   @@index([tenantId, periodId])
+}
+
+// Affectation analytique d'un bulletin aux projets/bailleurs (pourcentages, somme = 100)
+model PayslipAllocation {
+  id         String  @id @default(cuid())
+  tenantId   String
+  payslipId  String
+  projectId  String?
+  donorId    String?
+  percentage Float
+
+  payslip Payslip @relation(fields: [payslipId], references: [id])
+
+  @@index([tenantId, payslipId])
 }

@@ -28,6 +28,7 @@ export interface AddPayslipInput {
   cnssEmployeeRate?: number;
   cnssEmployerRate?: number;
   itsAmount?: number;
+  allocations?: Array<{ projectId?: string; donorId?: string; percentage: number }>;
 }
 
 const CNSS_EMPLOYEE_RATE = 0.063;
@@ -105,7 +106,27 @@ export class PayrollService {
     const its = this.round2(input.itsAmount ?? 0);
     const net = this.round2(gross - cnssEmployee - its);
     if (net < 0) throw new BadRequestException('Retenues supérieures au salaire brut');
-    return this.prisma.payslip.create({
+    if (input.allocations?.length) {
+      const totalPct = this.round2(input.allocations.reduce((s, a) => s + a.percentage, 0));
+      if (Math.abs(totalPct - 100) > 0.01) {
+        throw new BadRequestException(`La somme des affectations doit valoir 100 % (actuellement ${totalPct} %)`);
+      }
+      for (const a of input.allocations) {
+        if (a.percentage <= 0) throw new BadRequestException('Pourcentage d\'affectation invalide');
+        if (a.projectId) {
+          const project = await this.prisma.project.findFirst({ where: { tenantId, id: a.projectId } });
+          if (!project) throw new NotFoundException('Projet introuvable pour une affectation');
+        }
+        if (a.donorId) {
+          const donor = await this.prisma.donor.findFirst({ where: { tenantId, id: a.donorId } });
+          if (!donor) throw new NotFoundException('Bailleur introuvable pour une affectation');
+        }
+        if (!a.projectId && !a.donorId) {
+          throw new BadRequestException('Chaque affectation doit porter un projet ou un bailleur');
+        }
+      }
+    }
+    const payslip = await this.prisma.payslip.create({
       data: {
         tenantId,
         periodId,
@@ -117,14 +138,28 @@ export class PayrollService {
         netSalary: net,
       },
     });
+    if (input.allocations?.length) {
+      await this.prisma.payslipAllocation.createMany({
+        data: input.allocations.map((a) => ({
+          tenantId,
+          payslipId: payslip.id,
+          projectId: a.projectId,
+          donorId: a.donorId,
+          percentage: a.percentage,
+        })),
+      });
+    }
+    return payslip;
   }
 
   async validatePeriod(tenantId: string, userId: string, periodId: string) {
     const period = await this.getPeriod(tenantId, periodId);
     if (period.status !== 'DRAFT') throw new BadRequestException('Période déjà validée');
-    const payslips = await this.prisma.payslip.findMany({ where: { tenantId, periodId } });
+    const payslips = await this.prisma.payslip.findMany({
+      where: { tenantId, periodId },
+      include: { allocations: true, employee: { select: { code: true, firstName: true, lastName: true } } },
+    });
     if (!payslips.length) throw new BadRequestException('Aucun bulletin dans la période');
-    const totals = this.totals(payslips);
     const periodDate = new Date(Date.UTC(period.year, period.month - 1, 28));
     const fiscalYearId = await this.fiscalYearForDate(tenantId, period.entityId, periodDate);
     const periodDbId = await this.periodIdFor(tenantId, fiscalYearId, periodDate);
@@ -141,34 +176,83 @@ export class PayrollService {
       where: { tenantId, entityId: period.entityId, code: 'OD' },
     });
     if (!journal) throw new NotFoundException('Journal OD manquant');
-    const entry = await this.prisma.entry.create({
-      data: {
-        tenantId,
-        entityId: period.entityId,
-        fiscalYearId,
-        periodId: periodDbId,
-        journalId: journal.id,
-        entryDate: periodDate,
-        description: `Paie ${period.code} — ${payslips.length} bulletins`,
-        reference: `PAIE-${period.code}`,
-        status: 'VALIDATED',
-        createdByUserId: userId,
-        validatedAt: new Date(),
-        validatedByUserId: userId,
-        lines: {
-          create: [
-            { tenantId, accountId: byCode.get(ACCOUNTS.salaries)!, label: `Salaires bruts ${period.code}`, debit: totals.gross, credit: 0 },
-            { tenantId, accountId: byCode.get(ACCOUNTS.chargesSociales)!, label: `Charges sociales patronales ${period.code}`, debit: totals.cnssEmployer, credit: 0 },
-            { tenantId, accountId: byCode.get(ACCOUNTS.cnss)!, label: `CNSS ${period.code}`, debit: 0, credit: this.round2(totals.cnssEmployee + totals.cnssEmployer) },
-            ...(totals.its > 0 ? [{ tenantId, accountId: byCode.get(ACCOUNTS.etat)!, label: `ITS ${period.code}`, debit: 0, credit: totals.its }] : []),
-            { tenantId, accountId: byCode.get(ACCOUNTS.personnel)!, label: `Net à payer ${period.code}`, debit: 0, credit: totals.net },
-          ],
+
+    const groups = new Map<string, {
+      projectId: string | null;
+      donorId: string | null;
+      gross: number;
+      cnssEmployee: number;
+      cnssEmployer: number;
+      its: number;
+      net: number;
+      headcount: number;
+    }>();
+    for (const payslip of payslips) {
+      const allocations = payslip.allocations.length
+        ? payslip.allocations
+        : [{ projectId: null, donorId: null, percentage: 100 }];
+      const headcounts = new Set<string>();
+      for (const allocation of allocations) {
+        const key = `${allocation.projectId ?? '-'}|${allocation.donorId ?? '-'}`;
+        const pct = allocation.percentage / 100;
+        let group = groups.get(key);
+        if (!group) {
+          group = {
+            projectId: allocation.projectId ?? null,
+            donorId: allocation.donorId ?? null,
+            gross: 0,
+            cnssEmployee: 0,
+            cnssEmployer: 0,
+            its: 0,
+            net: 0,
+            headcount: 0,
+          };
+          groups.set(key, group);
+        }
+        group.gross = this.round2(group.gross + Number(payslip.grossSalary) * pct);
+        group.cnssEmployee = this.round2(group.cnssEmployee + Number(payslip.cnssEmployee) * pct);
+        group.cnssEmployer = this.round2(group.cnssEmployer + Number(payslip.cnssEmployer) * pct);
+        group.its = this.round2(group.its + Number(payslip.its) * pct);
+        group.net = this.round2(group.net + Number(payslip.netSalary) * pct);
+        headcounts.add(payslip.employeeId);
+        group.headcount = headcounts.size;
+      }
+    }
+
+    let firstEntryId: string | null = null;
+    for (const group of groups.values()) {
+      const entry = await this.prisma.entry.create({
+        data: {
+          tenantId,
+          entityId: period.entityId,
+          fiscalYearId,
+          periodId: periodDbId,
+          journalId: journal.id,
+          entryDate: periodDate,
+          description: `Paie ${period.code} — ${group.projectId ? 'projet' : 'non affecté'}${group.donorId ? ' / bailleur' : ''}`,
+          reference: `PAIE-${period.code}`,
+          status: 'VALIDATED',
+          createdByUserId: userId,
+          validatedAt: new Date(),
+          validatedByUserId: userId,
+          projectId: group.projectId ?? undefined,
+          donorId: group.donorId ?? undefined,
+          lines: {
+            create: [
+              { tenantId, accountId: byCode.get(ACCOUNTS.salaries)!, label: `Salaires bruts ${period.code}`, debit: group.gross, credit: 0 },
+              { tenantId, accountId: byCode.get(ACCOUNTS.chargesSociales)!, label: `Charges sociales patronales ${period.code}`, debit: group.cnssEmployer, credit: 0 },
+              { tenantId, accountId: byCode.get(ACCOUNTS.cnss)!, label: `CNSS ${period.code}`, debit: 0, credit: this.round2(group.cnssEmployee + group.cnssEmployer) },
+              ...(group.its > 0 ? [{ tenantId, accountId: byCode.get(ACCOUNTS.etat)!, label: `ITS ${period.code}`, debit: 0, credit: group.its }] : []),
+              { tenantId, accountId: byCode.get(ACCOUNTS.personnel)!, label: `Net à payer ${period.code}`, debit: 0, credit: group.net },
+            ],
+          },
         },
-      },
-    });
+      });
+      if (!firstEntryId) firstEntryId = entry.id;
+    }
     return this.prisma.payrollPeriod.update({
       where: { id: period.id },
-      data: { status: 'VALIDATED', entryId: entry.id },
+      data: { status: 'VALIDATED', entryId: firstEntryId },
     });
   }
 
@@ -217,6 +301,115 @@ export class PayrollService {
       period: { id: period.id, code: period.code, status: period.status },
       totals,
       payslips,
+    };
+  }
+
+  async analyticReport(tenantId: string, entityId: string, fiscalYearId?: string) {
+    const dateFilter = fiscalYearId
+      ? await (async () => {
+          const fy = await this.prisma.fiscalYear.findFirst({ where: { tenantId, id: fiscalYearId, entityId } });
+          if (!fy) throw new NotFoundException('Exercice introuvable');
+          return { gte: fy.startDate, lte: fy.endDate };
+        })()
+      : null;
+    const allocations = await this.prisma.payslipAllocation.findMany({
+      where: {
+        tenantId,
+        payslip: { period: { entityId } },
+      },
+      include: {
+        payslip: {
+          include: {
+            period: { select: { code: true, year: true, month: true, status: true } },
+            employee: { select: { code: true, firstName: true, lastName: true, position: true } },
+          },
+        },
+      },
+    });
+    const projectIds = [...new Set(allocations.map((a) => a.projectId).filter((v): v is string => !!v))];
+    const donorIds = [...new Set(allocations.map((a) => a.donorId).filter((v): v is string => !!v))];
+    const projects = projectIds.length
+      ? await this.prisma.project.findMany({ where: { tenantId, id: { in: projectIds } }, select: { id: true, code: true, name: true } })
+      : [];
+    const donors = donorIds.length
+      ? await this.prisma.donor.findMany({ where: { tenantId, id: { in: donorIds } }, select: { id: true, code: true, name: true } })
+      : [];
+    const projectById = new Map(projects.map((p) => [p.id, p]));
+    const donorById = new Map(donors.map((d) => [d.id, d]));
+    const filtered = dateFilter
+      ? allocations.filter((a) => {
+          const d = a.payslip.period.year && a.payslip.period.month
+            ? new Date(Date.UTC(a.payslip.period.year, a.payslip.period.month - 1, 28))
+            : null;
+          return d !== null && d >= dateFilter.gte && d <= dateFilter.lte;
+        })
+      : allocations;
+    const groups = new Map<string, {
+      projectId: string | null;
+      projectCode: string | null;
+      projectName: string | null;
+      donorId: string | null;
+      donorName: string | null;
+      gross: number;
+      cnssEmployee: number;
+      cnssEmployer: number;
+      its: number;
+      net: number;
+      headcount: number;
+      periods: Set<string>;
+      employees: Set<string>;
+    }>();
+    for (const a of filtered) {
+      const key = `${a.projectId ?? '-'}|${a.donorId ?? '-'}`;
+      let g = groups.get(key);
+      if (!g) {
+        g = {
+          projectId: a.projectId,
+          projectCode: projectById.get(a.projectId ?? '')?.code ?? null,
+          projectName: projectById.get(a.projectId ?? '')?.name ?? null,
+          donorId: a.donorId,
+          donorName: donorById.get(a.donorId ?? '')?.name ?? null,
+          gross: 0,
+          cnssEmployee: 0,
+          cnssEmployer: 0,
+          its: 0,
+          net: 0,
+          headcount: 0,
+          periods: new Set(),
+          employees: new Set(),
+        };
+        groups.set(key, g);
+      }
+      const pct = a.percentage / 100;
+      g.gross = this.round2(g.gross + Number(a.payslip.grossSalary) * pct);
+      g.cnssEmployee = this.round2(g.cnssEmployee + Number(a.payslip.cnssEmployee) * pct);
+      g.cnssEmployer = this.round2(g.cnssEmployer + Number(a.payslip.cnssEmployer) * pct);
+      g.its = this.round2(g.its + Number(a.payslip.its) * pct);
+      g.net = this.round2(g.net + Number(a.payslip.netSalary) * pct);
+      g.periods.add(a.payslip.period.code);
+      g.employees.add(a.payslip.employeeId);
+      g.headcount = g.employees.size;
+    }
+    const byProject = [...groups.values()].map((g) => ({
+      projectId: g.projectId,
+      projectCode: g.projectCode,
+      projectName: g.projectName ?? 'Non affecté',
+      donorId: g.donorId,
+      donorName: g.donorName,
+      headcount: g.headcount,
+      periods: [...g.periods].sort(),
+      gross: g.gross,
+      cnssEmployee: g.cnssEmployee,
+      cnssEmployer: g.cnssEmployer,
+      its: g.its,
+      net: g.net,
+      coutTotal: this.round2(g.gross + g.cnssEmployer),
+    }));
+    return {
+      ...(fiscalYearId ? { fiscalYearId } : {}),
+      totalCout: this.round2(byProject.reduce((s, g) => s + g.coutTotal, 0)),
+      totalNet: this.round2(byProject.reduce((s, g) => s + g.net, 0)),
+      byProject: byProject.sort((a, b) => b.coutTotal - a.coutTotal),
     };
   }
 
