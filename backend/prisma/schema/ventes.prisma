@@ -1,0 +1,96 @@
+// Module ventes, clients & cotisations — adhérents, cotisations, factures clients
+// Références comptables SYCEBNL : 411 Adhérents/Clients, 701 Cotisations des adhérents,
+// 705 Ventes de services et de marchandises, 521 Banques, 571 Caisse.
+
+model Member {
+  id            String    @id @default(cuid())
+  tenantId      String
+  entityId      String
+  code          String
+  firstName     String
+  lastName      String
+  email         String?
+  phone         String?
+  category      String    @default("MEMBRE")
+  admissionDate DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  contributions MemberContribution[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId])
+}
+
+model MemberContribution {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  entityId           String
+  memberId           String
+  label              String
+  amount             Float
+  revenueAccountCode String    @default("701")
+  paymentAccountCode String    @default("571")
+  receiptNumber      String?
+  entryId            String?
+  receivedAt         DateTime?
+  createdAt          DateTime  @default(now())
+
+  member Member @relation(fields: [memberId], references: [id])
+
+  @@index([tenantId, entityId, memberId])
+}
+
+model Client {
+  id          String  @id @default(cuid())
+  tenantId    String
+  entityId    String
+  code        String
+  name        String
+  contactEmail String?
+  contactPhone String?
+  accountCode String  @default("411")
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+
+  invoices ClientInvoice[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId])
+}
+
+model ClientInvoice {
+  id            String    @id @default(cuid())
+  tenantId      String
+  entityId      String
+  clientId      String
+  invoiceNumber String
+  invoiceDate   DateTime
+  dueDate       DateTime?
+  totalHT       Float
+  totalTTC      Float
+  status        String    @default("DRAFT")
+  entryId       String?
+  paidAmount    Float     @default(0)
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  client Client           @relation(fields: [clientId], references: [id])
+  lines  ClientInvoiceLine[]
+
+  @@unique([tenantId, entityId, invoiceNumber])
+  @@index([tenantId, entityId, status])
+}
+
+model ClientInvoiceLine {
+  id          String  @id @default(cuid())
+  tenantId    String
+  invoiceId   String
+  accountCode String
+  label       String
+  amount      Float
+
+  invoice ClientInvoice @relation(fields: [invoiceId], references: [id])
+
+  @@index([tenantId, invoiceId])
+}
