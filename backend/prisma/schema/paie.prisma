@@ -1,0 +1,60 @@
+// Module paie / RH — employés, périodes de paie, bulletins
+// Références comptables SYCEBNL : 6611 Appointements et salaires, 6641 Charges sociales,
+// 422 Personnel rémunérations dues, 431/4318 Organismes sociaux (CNSS),
+// 4421 État, impôts et taxes (ITS), 521 Banques.
+
+model Employee {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  entityId           String
+  code               String
+  firstName          String
+  lastName           String
+  position           String?
+  grossMonthlySalary Float    @default(0)
+  hireDate           DateTime?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  payslips Payslip[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId])
+}
+
+model PayrollPeriod {
+  id        String   @id @default(cuid())
+  tenantId  String
+  entityId  String
+  code      String
+  year      Int
+  month     Int
+  status    String   @default("DRAFT")
+  entryId   String?
+  paymentEntryId String?
+  socialEntryId  String?
+  createdAt DateTime @default(now())
+
+  payslips Payslip[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId, status])
+}
+
+model Payslip {
+  id            String  @id @default(cuid())
+  tenantId      String
+  periodId      String
+  employeeId    String
+  grossSalary   Float
+  cnssEmployee  Float
+  cnssEmployer  Float
+  its           Float
+  netSalary     Float
+
+  period   PayrollPeriod @relation(fields: [periodId], references: [id])
+  employee Employee      @relation(fields: [employeeId], references: [id])
+
+  @@unique([tenantId, periodId, employeeId])
+  @@index([tenantId, periodId])
+}
