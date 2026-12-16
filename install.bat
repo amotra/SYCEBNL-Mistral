@@ -78,14 +78,11 @@ rem ============================================================
 rem [3/5] Backend : dependances + configuration + migrations
 rem ============================================================
 echo [3/5] Backend NestJS...
-if not exist "backend\node_modules" (
-    pushd backend
-    call npm install --no-audit --no-fund
-    if errorlevel 1 ( popd & goto :fail )
-    popd
-) else (
-    echo     node_modules deja present : installation ignoree.
-)
+echo     Verification des dependances npm (rapide si deja a jour)...
+pushd backend
+call npm install --no-audit --no-fund
+if errorlevel 1 ( popd & goto :fail )
+popd
 if not exist "backend\.env" (
     copy /y "backend\.env.example" "backend\.env" >nul
     echo     backend\.env cree depuis .env.example ^(mot de passe JWT a changer en production^).
@@ -102,14 +99,11 @@ rem ============================================================
 rem [4/5] Frontend : dependances
 rem ============================================================
 echo [4/5] Frontend Angular...
-if not exist "frontend\node_modules" (
-    pushd frontend
-    call npm install --no-audit --no-fund
-    if errorlevel 1 ( popd & goto :fail )
-    popd
-) else (
-    echo     node_modules deja present : installation ignoree.
-)
+echo     Verification des dependances npm du frontend...
+pushd frontend
+call npm install --no-audit --no-fund
+if errorlevel 1 ( popd & goto :fail )
+popd
 
 rem ============================================================
 rem [5/5] Lancement de l'application (delegue a start.bat)
