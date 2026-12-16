@@ -1,0 +1,23 @@
+// Module projets & bailleurs — conventions de financement (grants)
+// Projets et bailleurs sont gérés par le socle (Project, Donor, Budget) ;
+// cette convention relie un bailleur à un projet avec un montant engagé.
+
+model FundingGrant {
+  id           String   @id @default(cuid())
+  tenantId     String
+  entityId     String
+  donorId      String
+  projectId    String
+  grantNumber  String
+  totalAmount  Float
+  receivedAmount Float  @default(0)
+  startDate    DateTime?
+  endDate      DateTime?
+  status       String   @default("ACTIVE")
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@unique([tenantId, entityId, grantNumber])
+  @@index([tenantId, entityId, donorId])
+  @@index([tenantId, entityId, projectId])
+}
