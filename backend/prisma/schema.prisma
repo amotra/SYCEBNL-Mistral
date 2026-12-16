@@ -1,0 +1,379 @@
+// Socle de données SYCEBNL — multi-tenant, multi-exercices
+// Toutes les données métier portent un tenantId ; l'isolation est garantie
+// applicativement (PrismaService) et par Row-Level Security côté PostgreSQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy & sécurité
+// ---------------------------------------------------------------------------
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  users    User[]
+  entities Entity[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  email        String
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole @default(ACCOUNTANT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, email])
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  ACCOUNTANT
+  READONLY
+  @@map("user_role")
+}
+
+// ---------------------------------------------------------------------------
+// Entité EBNL (une organisation peut gérer plusieurs entités : association,
+// ordre professionnel, ONG à projet)
+// ---------------------------------------------------------------------------
+
+model Entity {
+  id       String      @id @default(cuid())
+  tenantId String
+  name     String
+  type     EntityType
+  system   AccountingSystem @default(NORMAL)
+  currency String      @default("XOF")
+  country  String      @default("CI")
+  city     String?
+  address  String?
+  fiscalYearEndMonth Int @default(12)
+  isActive Boolean     @default(true)
+  createdAt DateTime   @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  fiscalYears  FiscalYear[]
+  accounts     Account[]
+  journals     Journal[]
+  donors       Donor[]
+  projects     Project[]
+
+  @@unique([tenantId, name])
+  @@map("entities")
+}
+
+enum EntityType {
+  ASSOCIATION
+  ORDRE_PROFESSIONNEL
+  ONG_PROJET
+  FONDATION
+  @@map("entity_type")
+}
+
+// Système minimal de trésorerie (art. 6 : seuils 30 MFCFA par catégorie)
+enum AccountingSystem {
+  NORMAL
+  SMT
+  @@map("accounting_system")
+}
+
+// ---------------------------------------------------------------------------
+// Exercices comptables (multi-exercices) et périodes
+// ---------------------------------------------------------------------------
+
+model FiscalYear {
+  id                String          @id @default(cuid())
+  tenantId          String
+  entityId          String
+  code              String
+  startDate         DateTime
+  endDate           DateTime
+  status            FiscalYearStatus @default(OPEN)
+  closingState      Json?
+  closedAt          DateTime?
+  closedByUserId    String?
+  previousFiscalYearId String?
+
+  entity        Entity       @relation(fields: [entityId], references: [id])
+  periods       Period[]
+  entries       Entry[]
+  budgets       Budget[]
+  previous      FiscalYear?  @relation("FYChain", fields: [previousFiscalYearId], references: [id])
+  next          FiscalYear[] @relation("FYChain")
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId, status])
+  @@map("fiscal_years")
+}
+
+enum FiscalYearStatus {
+  OPEN
+  CLOSING
+  CLOSED
+  @@map("fiscal_year_status")
+}
+
+model Period {
+  id           String      @id @default(cuid())
+  fiscalYearId String
+  startDate    DateTime
+  endDate      DateTime
+  status       PeriodStatus @default(OPEN)
+  closedAt     DateTime?
+
+  fiscalYear FiscalYear @relation(fields: [fiscalYearId], references: [id])
+  entries    Entry[]
+
+  @@unique([fiscalYearId, startDate])
+  @@map("periods")
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+  @@map("period_status")
+}
+
+// ---------------------------------------------------------------------------
+// Plan de comptes SYCEBNL (classes 1 à 9)
+// ---------------------------------------------------------------------------
+
+model Account {
+  id        String      @id @default(cuid())
+  tenantId  String
+  entityId  String
+  code      String
+  label     String
+  class     Int
+  nature    AccountNature
+  statement StatementLine // rattachement aux rubriques d'états financiers
+  isActive  Boolean     @default(true)
+  isSystem  Boolean     @default(true)
+
+  entity   Entity      @relation(fields: [entityId], references: [id])
+  lines    EntryLine[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId, class])
+  @@map("accounts")
+}
+
+enum AccountNature {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+  OFF_BALANCE
+  ANALYTIC
+  @@map("account_nature")
+}
+
+enum StatementLine {
+  BILAN_ACTIF_IMMO
+  BILAN_ACTIF_CIRCULANT
+  BILAN_TRESORERIE_ACTIF
+  BILAN_FONDS_PROPRES
+  BILAN_FONDS_AFFECTES
+  BILAN_DETTES_FIN
+  BILAN_PASSIF_CIRCULANT
+  BILAN_TRESORERIE_PASSIF
+  CR_REVENUS
+  CR_CHARGES
+  CR_HAO
+  TER_RESSOURCES
+  TER_EMPLOIS
+  SMT_ACTIF
+  SMT_PASSIF
+  SMT_REVENUS
+  SMT_CHARGES
+  AUTRE
+  @@map("statement_line")
+}
+
+model Journal {
+  id       String  @id @default(cuid())
+  tenantId String
+  entityId String
+  code     String
+  label    String
+  type     JournalType
+
+  entity Entity  @relation(fields: [entityId], references: [id])
+  entries Entry[]
+
+  @@unique([tenantId, entityId, code])
+  @@map("journals")
+}
+
+enum JournalType {
+  OPERATIONS_DIVERSES
+  BANQUE
+  CAISSE
+  ACHATS
+  VENTES
+  TRESORERIE
+  A_NOUVEAUX
+  @@map("journal_type")
+}
+
+// ---------------------------------------------------------------------------
+// Écritures comptables (partie double, pièces, analytique projet/bailleur)
+// ---------------------------------------------------------------------------
+
+model Entry {
+  id            String      @id @default(cuid())
+  tenantId      String
+  entityId      String
+  fiscalYearId  String
+  periodId      String
+  journalId     String
+  entryDate     DateTime
+  pieceNumber   String?
+  reference     String?
+  description   String
+  status        EntryStatus @default(DRAFT)
+  isClosing     Boolean     @default(false)
+  isOpening     Boolean     @default(false)
+  projectId     String?
+  donorId       String?
+  createdByUserId String?
+  createdAt     DateTime    @default(now())
+  validatedAt   DateTime?
+  validatedByUserId String?
+
+  fiscalYear FiscalYear @relation(fields: [fiscalYearId], references: [id])
+  period     Period     @relation(fields: [periodId], references: [id])
+  journal    Journal    @relation(fields: [journalId], references: [id])
+  lines      EntryLine[]
+  project    Project?   @relation(fields: [projectId], references: [id])
+  donor      Donor?     @relation(fields: [donorId], references: [id])
+
+  @@index([tenantId, entityId, fiscalYearId, entryDate])
+  @@index([tenantId, status])
+  @@map("entries")
+}
+
+enum EntryStatus {
+  DRAFT
+  VALIDATED
+  @@map("entry_status")
+}
+
+model EntryLine {
+  id         String  @id @default(cuid())
+  entryId    String
+  tenantId   String
+  accountId  String
+  label      String
+  debit      Decimal @db.Decimal(18, 2) @default(0)
+  credit     Decimal @db.Decimal(18, 2) @default(0)
+
+  entry   Entry   @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@index([tenantId, accountId])
+  @@map("entry_lines")
+}
+
+// ---------------------------------------------------------------------------
+// Budget (tableau d'exécution budgétaire — projets de développement)
+// ---------------------------------------------------------------------------
+
+model Budget {
+  id           String @id @default(cuid())
+  tenantId     String
+  fiscalYearId String
+  projectCode  String
+  label        String
+  amountBudget Decimal @db.Decimal(18, 2)
+  amountCommitment Decimal @db.Decimal(18, 2) @default(0)
+  amountSpent  Decimal @db.Decimal(18, 2) @default(0)
+
+  fiscalYear FiscalYear @relation(fields: [fiscalYearId], references: [id])
+
+  @@unique([tenantId, fiscalYearId, projectCode, label])
+  @@map("budgets")
+}
+
+// ---------------------------------------------------------------------------
+// Bailleurs et projets (rapports bailleurs / analytique)
+// ---------------------------------------------------------------------------
+
+model Donor {
+  id        String @id @default(cuid())
+  tenantId  String
+  entityId  String
+  name      String
+  code      String
+  kind      DonorKind @default(BAILLEUR)
+  notes     String?
+
+  entity  Entity  @relation(fields: [entityId], references: [id])
+  entries Entry[]
+
+  @@unique([tenantId, entityId, code])
+  @@map("donors")
+}
+
+enum DonorKind {
+  BAILLEUR
+  DONATEUR
+  MEMBRE
+  ETAT
+  AUTRE
+  @@map("donor_kind")
+}
+
+model Project {
+  id        String @id @default(cuid())
+  tenantId  String
+  entityId  String
+  code      String
+  name      String
+  startDate DateTime?
+  endDate   DateTime?
+  isActive  Boolean @default(true)
+
+  entity  Entity  @relation(fields: [entityId], references: [id])
+  entries Entry[]
+
+  @@unique([tenantId, entityId, code])
+  @@map("projects")
+}
+
+// ---------------------------------------------------------------------------
+// Journal d'audit (traçabilité clôture / extra-clôture)
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String?
+  action    String
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@map("audit_logs")
+}

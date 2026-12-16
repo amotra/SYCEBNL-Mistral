@@ -1,0 +1,107 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
+import { TableModule } from 'primeng/table';
+import { ToastModule } from 'primeng/toast';
+import { MessageService } from 'primeng/api';
+import { ApiService, FiscalYearDto } from '../../core/api.service';
+import { SessionStore } from '../../core/session.store';
+
+@Component({
+  selector: 'app-fiscal-years',
+  standalone: true,
+  imports: [DatePipe, FormsModule, ButtonModule, CardModule, InputTextModule, TableModule, ToastModule],
+  providers: [MessageService],
+  template: `
+    <p-toast />
+    <h2>Exercices comptables</h2>
+    @if (!store.entity()) {
+      <p-card><p>Sélectionnez d'abord une entité dans « Entités EBNL ».</p></p-card>
+    } @else {
+      <div class="grid">
+        <p-card [header]="'Nouvel exercice — ' + (store.entity()?.name ?? '')">
+          <div class="field"><input pInputText [(ngModel)]="code" placeholder="Code (ex. EX2026)" /></div>
+          <div class="field"><input pInputText [(ngModel)]="startDate" placeholder="Début (2026-01-01)" /></div>
+          <div class="field"><input pInputText [(ngModel)]="endDate" placeholder="Fin (2026-12-31)" /></div>
+          <p-button label="Créer l'exercice" (onClick)="create()" [loading]="busy()" />
+          <p class="hint">12 périodes mensuelles sont créées automatiquement. L'exercice précédent doit être clôturé.</p>
+        </p-card>
+        <p-card header="Exercices">
+          <p-table [value]="years()" dataKey="id" selectionMode="single" (selectionChange)="select($any($event))">
+            <ng-template pTemplate="header">
+              <tr><th>Code</th><th>Du</th><th>Au</th><th>Statut</th><th>Périodes</th></tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-y>
+              <tr [pSelectableRow]="true">
+                <td>{{ y.code }}</td>
+                <td>{{ y.startDate | date: 'shortDate' }}</td>
+                <td>{{ y.endDate | date: 'shortDate' }}</td>
+                <td>{{ statusLabel(y.status) }}</td>
+                <td>{{ openPeriods(y) }} / {{ y.periods.length }} ouvertes</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </p-card>
+      </div>
+    }
+  `,
+  styles: [
+    `.grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; align-items: start; }
+     .field { margin-bottom: 0.75rem; }
+     .hint { color: var(--text-color-secondary); font-size: 0.85rem; }`,
+  ],
+})
+export class FiscalYearsComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  readonly store = inject(SessionStore);
+  private readonly toast = inject(MessageService);
+
+  readonly years = signal<FiscalYearDto[]>([]);
+  readonly busy = signal(false);
+  code = '';
+  startDate = '';
+  endDate = '';
+
+  ngOnInit() {
+    this.load();
+  }
+
+  load() {
+    const entity = this.store.entity();
+    if (!entity) return;
+    this.api.fiscalYears(entity.id).subscribe((list) => this.years.set(list));
+  }
+
+  create() {
+    const entity = this.store.entity();
+    if (!entity || !this.code || !this.startDate || !this.endDate) return;
+    this.busy.set(true);
+    this.api.createFiscalYear({ entityId: entity.id, code: this.code, startDate: this.startDate, endDate: this.endDate }).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.code = '';
+        this.toast.add({ severity: 'success', summary: 'Exercice créé' });
+        this.load();
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.toast.add({ severity: 'error', summary: 'Erreur', detail: e?.error?.message });
+      },
+    });
+  }
+
+  select(year: FiscalYearDto) {
+    this.store.fiscalYearId.set(year.id);
+  }
+
+  openPeriods(year: FiscalYearDto): number {
+    return year.periods.filter((p) => p.status === 'OPEN').length;
+  }
+
+  statusLabel(status: string): string {
+    return { OPEN: 'Ouvert', CLOSING: 'En clôture', CLOSED: 'Clôturé' }[status] ?? status;
+  }
+}

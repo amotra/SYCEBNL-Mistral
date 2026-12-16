@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sycebnl
+      POSTGRES_PASSWORD: sycebnl
+      POSTGRES_DB: sycebnl
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sycebnl']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://sycebnl:sycebnl@db:5432/sycebnl?schema=public
+      JWT_SECRET: ${JWT_SECRET:-changez-moi-en-production}
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:4200
+    ports:
+      - '3000:3000'
+
+volumes:
+  pgdata:
