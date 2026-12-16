@@ -10,6 +10,8 @@ import { PurchasesModule } from './achats/purchases.module';
 
 import { SalesModule } from './ventes/sales.module';
 
+import { StocksModule } from './stocks/stocks.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -22,6 +24,8 @@ import { SalesModule } from './ventes/sales.module';
     PurchasesModule,
 
     SalesModule,
+
+    StocksModule,
   ],
 })
 export class AppModule {}
