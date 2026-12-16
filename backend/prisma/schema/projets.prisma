@@ -3,21 +3,60 @@
 // cette convention relie un bailleur à un projet avec un montant engagé.
 
 model FundingGrant {
-  id           String   @id @default(cuid())
-  tenantId     String
-  entityId     String
-  donorId      String
-  projectId    String
-  grantNumber  String
-  totalAmount  Float
-  receivedAmount Float  @default(0)
-  startDate    DateTime?
-  endDate      DateTime?
-  status       String   @default("ACTIVE")
-  notes        String?
-  createdAt    DateTime @default(now())
+  id             String    @id @default(cuid())
+  tenantId       String
+  entityId       String
+  donorId        String
+  projectId      String
+  grantNumber    String
+  category       String    @default("AUTRE")
+  currency       String    @default("XOF")
+  originalAmount Float?
+  exchangeRate   Float?
+  totalAmount    Float
+  receivedAmount Float     @default(0)
+  startDate      DateTime?
+  endDate        DateTime?
+  status         String    @default("ACTIVE")
+  notes          String?
+  createdAt      DateTime  @default(now())
 
   @@unique([tenantId, entityId, grantNumber])
   @@index([tenantId, entityId, donorId])
   @@index([tenantId, entityId, projectId])
+}
+
+// Registre des donateurs — Article 17 de l'Acte uniforme OHADA relatif au
+// droit des associations (une ligne par don reçu, valorisée en FCFA)
+model DonorRegistryEntry {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  entityId           String
+  ordinal            Int
+  receivedAt         DateTime
+  donorName          String
+  donorType          String
+  registrationNumber String?
+  domicile           String?
+  country            String?
+  email              String?
+  nature             String
+  natureDetail       String?
+  liberationMode     String?
+  originalCurrency   String?
+  originalAmount     Float?
+  valorizationXof    Float
+  allocation         String
+  projectId          String?
+  conventionRef      String?
+  accountingPieceRef String?
+  pvReference        String?
+  notarialActRef     String?
+  acceptancePvRef    String?
+  signatureName      String?
+  createdByUserId    String
+  createdAt          DateTime  @default(now())
+
+  @@unique([tenantId, entityId, ordinal])
+  @@index([tenantId, entityId, receivedAt])
 }

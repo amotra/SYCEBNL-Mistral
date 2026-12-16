@@ -10,7 +10,11 @@ export interface CreateGrantInput {
   donorId: string;
   projectId: string;
   grantNumber: string;
-  totalAmount: number;
+  category?: string;
+  currency?: string;
+  originalAmount?: number;
+  exchangeRate?: number;
+  totalAmount?: number;
   startDate?: string;
   endDate?: string;
   notes?: string;
@@ -63,7 +67,16 @@ export class GrantsService {
   }
 
   async createGrant(tenantId: string, input: CreateGrantInput) {
-    if (input.totalAmount <= 0) throw new BadRequestException('Montant de la convention invalide');
+    const currency = input.currency ?? 'XOF';
+    const category = input.category ?? 'AUTRE';
+    let totalAmount = input.totalAmount;
+    if (currency !== 'XOF') {
+      if (!input.originalAmount || !input.exchangeRate) {
+        throw new BadRequestException('Convention en devise : montant d\'origine et taux de conversion obligatoires');
+      }
+      if (totalAmount === undefined) totalAmount = this.round2(input.originalAmount * input.exchangeRate);
+    }
+    if (!totalAmount || totalAmount <= 0) throw new BadRequestException('Montant de la convention invalide');
     const donor = await this.prisma.donor.findFirst({ where: { tenantId, id: input.donorId } });
     if (!donor) throw new NotFoundException('Bailleur introuvable');
     const project = await this.prisma.project.findFirst({ where: { tenantId, id: input.projectId } });
@@ -75,7 +88,11 @@ export class GrantsService {
         donorId: input.donorId,
         projectId: input.projectId,
         grantNumber: input.grantNumber,
-        totalAmount: input.totalAmount,
+        category,
+        currency,
+        originalAmount: input.originalAmount ?? null,
+        exchangeRate: input.exchangeRate ?? null,
+        totalAmount,
         startDate: input.startDate ? new Date(input.startDate) : null,
         endDate: input.endDate ? new Date(input.endDate) : null,
         notes: input.notes,

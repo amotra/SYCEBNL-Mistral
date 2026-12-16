@@ -61,9 +61,28 @@ class CreateGrantDto {
   @MinLength(2)
   grantNumber!: string;
 
+  @IsOptional()
+  @IsIn(['MULTILATERAL', 'BILATERAL', 'ETAT', 'ONG', 'FONDATION', 'PRIVE', 'AUTRE'])
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @IsOptional()
   @IsNumber()
   @Min(0.01)
-  totalAmount!: number;
+  originalAmount?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0.000001)
+  exchangeRate?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  totalAmount?: number;
 
   @IsOptional()
   @IsDateString()
