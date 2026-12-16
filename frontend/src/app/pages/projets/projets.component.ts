@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
@@ -26,7 +27,7 @@ const GRANT_CATEGORIES = [
 @Component({
   selector: 'app-projets',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule],
+  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule, DatePickerModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -139,7 +140,7 @@ const GRANT_CATEGORIES = [
           }
         </div>
         <div class="row">
-          <input pInputText [(ngModel)]="drDate" placeholder="Date de réception (AAAA-MM-JJ)" />
+          <p-datepicker [(ngModel)]="drDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date de réception" />
           <input pInputText [(ngModel)]="drPiece" placeholder="Réf. pièce comptable" />
           @if (drNature === 'SUBVENTION_PUBLIQUE') { <input pInputText [(ngModel)]="drConvention" placeholder="Réf. convention (obligatoire)" /> }
           <label class="chk"><input type="checkbox" [(ngModel)]="drPublic" /> Collecte publique / quête</label>
@@ -210,7 +211,7 @@ export class ProjetsComponent implements OnInit {
 
   drName = ''; drType = 'PP'; drDomicile = ''; drReg = '';
   drNature = 'NUMERAIRE'; drValorization = 0; drAllocation = 'LIBRES'; drProject = '';
-  drDate = ''; drPiece = ''; drConvention = '';
+  drDate: Date | null = null; drPiece = ''; drConvention = '';
   drPublic = false; drPv = ''; drLegacy = false; drNotarial = ''; drAcceptance = '';
 
   ngOnInit() { this.load(); }
@@ -286,7 +287,7 @@ export class ProjetsComponent implements OnInit {
   createRegistryEntry() {
     this.busy.set(true);
     const input: Record<string, unknown> = {
-      entityId: this.entityId(), receivedAt: this.drDate, donorName: this.drName, donorType: this.drType,
+      entityId: this.entityId(), receivedAt: this.toIso(this.drDate), donorName: this.drName, donorType: this.drType,
       nature: this.drNature, valorizationXof: this.drValorization, allocation: this.drAllocation,
       accountingPieceRef: this.drPiece || undefined,
     };
@@ -318,4 +319,12 @@ export class ProjetsComponent implements OnInit {
     const m = anyE?.error?.message;
     return Array.isArray(m) ? m.join(', ') : m ?? 'Erreur inconnue';
   }
+  private toIso(date: Date | null): string {
+    if (!date) return '';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
 }

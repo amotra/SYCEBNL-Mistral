@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { DatePickerModule } from 'primeng/datepicker';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
@@ -13,7 +14,7 @@ import { SessionStore } from '../../core/session.store';
 @Component({
   selector: 'app-fiscal-years',
   standalone: true,
-  imports: [DatePipe, FormsModule, ButtonModule, CardModule, InputTextModule, TableModule, ToastModule],
+  imports: [DatePipe, FormsModule, ButtonModule, CardModule, InputTextModule, TableModule, ToastModule, DatePickerModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -24,8 +25,8 @@ import { SessionStore } from '../../core/session.store';
       <div class="grid">
         <p-card [header]="'Nouvel exercice — ' + (store.entity()?.name ?? '')">
           <div class="field"><input pInputText [(ngModel)]="code" placeholder="Code (ex. EX2026)" /></div>
-          <div class="field"><input pInputText [(ngModel)]="startDate" placeholder="Début (2026-01-01)" /></div>
-          <div class="field"><input pInputText [(ngModel)]="endDate" placeholder="Fin (2026-12-31)" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="startDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Début" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="endDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Fin" /></div>
           <p-button label="Créer l'exercice" (onClick)="create()" [loading]="busy()" />
           <p class="hint">12 périodes mensuelles sont créées automatiquement. L'exercice précédent doit être clôturé.</p>
         </p-card>
@@ -62,8 +63,8 @@ export class FiscalYearsComponent implements OnInit {
   readonly years = signal<FiscalYearDto[]>([]);
   readonly busy = signal(false);
   code = '';
-  startDate = '';
-  endDate = '';
+  startDate: Date | null = null;
+  endDate: Date | null = null;
 
   ngOnInit() {
     this.load();
@@ -79,7 +80,7 @@ export class FiscalYearsComponent implements OnInit {
     const entity = this.store.entity();
     if (!entity || !this.code || !this.startDate || !this.endDate) return;
     this.busy.set(true);
-    this.api.createFiscalYear({ entityId: entity.id, code: this.code, startDate: this.startDate, endDate: this.endDate }).subscribe({
+    this.api.createFiscalYear({ entityId: entity.id, code: this.code, startDate: this.toIso(this.startDate), endDate: this.toIso(this.endDate) }).subscribe({
       next: () => {
         this.busy.set(false);
         this.code = '';
@@ -104,4 +105,12 @@ export class FiscalYearsComponent implements OnInit {
   statusLabel(status: string): string {
     return { OPEN: 'Ouvert', CLOSING: 'En clôture', CLOSED: 'Clôturé' }[status] ?? status;
   }
+  private toIso(date: Date | null): string {
+    if (!date) return '';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
 }
