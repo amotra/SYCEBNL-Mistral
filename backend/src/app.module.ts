@@ -8,6 +8,8 @@ import { ReportingModule } from './reporting/reporting.module';
 import { ImmobilisationsModule } from './immobilisations/immobilisations.module';
 import { PurchasesModule } from './achats/purchases.module';
 
+import { SalesModule } from './ventes/sales.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -18,6 +20,8 @@ import { PurchasesModule } from './achats/purchases.module';
     ReportingModule,
     ImmobilisationsModule,
     PurchasesModule,
+
+    SalesModule,
   ],
 })
 export class AppModule {}
