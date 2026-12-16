@@ -12,16 +12,16 @@ echo ============================================================
 echo.
 
 rem ============================================================
-rem [1/6] Node.js (>= 20) et npm
+rem [1/5] Node.js (>= 20) et npm
 rem ============================================================
 where node >nul 2>nul
 if errorlevel 1 (
-    echo [1/6] Node.js est absent. Installation en cours...
+    echo [1/5] Node.js est absent. Installation en cours...
     call :install_node
     if errorlevel 1 goto :fail
 ) else (
     for /f "delims=" %%v in ('node --version') do set "NODEVER=%%v"
-    echo [1/6] Node.js OK ^(!NODEVER!^)
+    echo [1/5] Node.js OK ^(!NODEVER!^)
 )
 where npm >nul 2>nul
 if errorlevel 1 (
@@ -30,7 +30,7 @@ if errorlevel 1 (
 )
 
 rem ============================================================
-rem [2/6] Base de donnees : Docker (prefere) ou PostgreSQL local
+rem [2/5] Base de donnees : Docker (prefere) ou PostgreSQL local
 rem ============================================================
 set "DB_MODE=none"
 where docker >nul 2>nul
@@ -38,7 +38,7 @@ if not errorlevel 1 (
     docker info >nul 2>nul
     if not errorlevel 1 (
         set "DB_MODE=docker"
-        echo [2/6] Docker detecte : la base PostgreSQL 16 sera demarree via docker compose.
+        echo [2/5] Docker detecte : la base PostgreSQL 16 sera demarree via docker compose.
         docker compose up -d db
         if errorlevel 1 (
             echo     Echec du demarrage du conteneur "db".
@@ -46,7 +46,7 @@ if not errorlevel 1 (
         )
         call :wait_db_docker
     ) else (
-        echo [2/6] Docker est installe mais non demarre.
+        echo [2/5] Docker est installe mais non demarre.
         echo     Demarrez Docker Desktop puis relancez ce script.
         goto :fail
     )
@@ -54,11 +54,11 @@ if not errorlevel 1 (
     where psql >nul 2>nul
     if not errorlevel 1 (
         set "DB_MODE=local"
-        echo [2/6] PostgreSQL local detecte.
+        echo [2/5] PostgreSQL local detecte.
         call :setup_local_db
         if errorlevel 1 goto :fail
     ) else (
-        echo [2/6] Ni Docker ni PostgreSQL detects.
+        echo [2/5] Ni Docker ni PostgreSQL detects.
         echo     Choisissez une option :
         echo       - winget install -e --id Docker.DockerDesktop    ^(puis demarrer Docker Desktop^)
         echo       - winget install -e --id PostgreSQL.PostgreSQL.16
@@ -74,9 +74,9 @@ if not errorlevel 1 (
 )
 
 rem ============================================================
-rem [3/6] Backend : dependances + configuration + migrations
+rem [3/5] Backend : dependances + configuration + migrations
 rem ============================================================
-echo [3/6] Backend NestJS...
+echo [3/5] Backend NestJS...
 if not exist "backend\node_modules" (
     pushd backend
     call npm install --no-audit --no-fund
@@ -98,9 +98,9 @@ popd
 echo     Base de donnees a jour.
 
 rem ============================================================
-rem [4/6] Frontend : dependances
+rem [4/5] Frontend : dependances
 rem ============================================================
-echo [4/6] Frontend Angular...
+echo [4/5] Frontend Angular...
 if not exist "frontend\node_modules" (
     pushd frontend
     call npm install --no-audit --no-fund
@@ -111,29 +111,11 @@ if not exist "frontend\node_modules" (
 )
 
 rem ============================================================
-rem [5/6] Lancement de l'API (port 3000)
+rem [5/5] Lancement de l'application (delegue a start.bat)
 rem ============================================================
-echo [5/6] Demarrage de l'API sur http://localhost:3000 ...
-start "SYCEBNL-ERP API" /d "%~dp0backend" cmd /k npm run start:dev
-
-rem ============================================================
-rem [6/6] Lancement du frontend (port 4200, proxy /api -> 3000)
-rem ============================================================
-echo [6/6] Demarrage du frontend sur http://localhost:4200 ...
-start "SYCEBNL-ERP Web" /d "%~dp0frontend" cmd /k npm start
-
-echo.
-echo ============================================================
-echo   Application lancee :
-echo     - Interface web  : http://localhost:4200
-echo     - API            : http://localhost:3000/api
-echo   Premier lancement : createz votre organisation depuis
-echo   l'ecran de connexion bouton "Creer une organisation".
-echo ============================================================
-echo.
-echo Fenetres de log ouvertes : API et Web. Fermez-les pour arreter.
-timeout /t 5 >nul
-exit /b 0
+echo [5/5] Lancement de l'application...
+call "%~dp0start.bat"
+exit /b %errorlevel%
 
 rem ============================================================
 rem Fonctions
