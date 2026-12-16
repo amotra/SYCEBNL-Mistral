@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
@@ -16,7 +17,7 @@ interface LineForm { accountCode: string; label: string; amount: number; }
 @Component({
   selector: 'app-ventes',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule],
+  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule, DatePickerModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -45,7 +46,7 @@ interface LineForm { accountCode: string; label: string; amount: number; }
             @for (c of clients(); track c.id) { <option [value]="c.id">{{ c.code }} — {{ c.name }}</option> }
           </select>
           <input pInputText [(ngModel)]="invoiceNumber" placeholder="N° facture" />
-          <input pInputText [(ngModel)]="invoiceDate" placeholder="Date (AAAA-MM-JJ)" />
+          <p-datepicker [(ngModel)]="invoiceDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date facture" />
         </div>
         <p-table [value]="lines()" dataKey="idx">
           <ng-template pTemplate="header"><tr><th>Compte de produit</th><th>Libellé</th><th>Montant HT</th></tr></ng-template>
@@ -86,7 +87,7 @@ interface LineForm { accountCode: string; label: string; amount: number; }
       @if (payInvoice()) {
         <p-card [header]="'Encaissement — ' + payInvoice()!.invoiceNumber">
           <div class="row">
-            <input pInputText [(ngModel)]="payDate" placeholder="Date (AAAA-MM-JJ)" />
+            <p-datepicker [(ngModel)]="payDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date paiement" />
             <p-inputNumber [(ngModel)]="payAmount" mode="decimal" placeholder="Montant" />
             <input pInputText [(ngModel)]="payAccount" placeholder="Compte (521/571)" />
           </div>
@@ -114,8 +115,8 @@ export class VentesComponent implements OnInit {
   readonly busy = signal(false);
 
   cliCode = ''; cliName = '';
-  clientId = ''; invoiceNumber = ''; invoiceDate = '';
-  payDate = ''; payAmount = 0; payAccount = '521';
+  clientId = ''; invoiceNumber = ''; invoiceDate: Date | null = null;
+  payDate: Date | null = null; payAmount = 0; payAccount = '521';
 
   ngOnInit() { this.load(); }
 
@@ -143,7 +144,7 @@ export class VentesComponent implements OnInit {
     this.busy.set(true);
     this.api.createSalesInvoice({
       entityId: this.entityId(), clientId: this.clientId, invoiceNumber: this.invoiceNumber,
-      invoiceDate: this.invoiceDate, lines: this.lines(),
+      invoiceDate: this.toIso(this.invoiceDate), lines: this.lines(),
     }).subscribe({
       next: () => { this.toast.add({ severity: 'success', summary: 'Facture créée' }); this.busy.set(false); this.load(); },
       error: (e: unknown) => { this.toast.add({ severity: 'error', summary: 'Erreur', detail: this.err(e) }); this.busy.set(false); },
@@ -161,14 +162,14 @@ export class VentesComponent implements OnInit {
   preparePay(f: ClientInvoiceDto) {
     this.payInvoice.set(f);
     this.payAmount = f.totalTTC - f.paidAmount;
-    this.payDate = new Date().toISOString().slice(0, 10);
+    this.payDate = new Date();
   }
 
   confirmPay() {
     const f = this.payInvoice();
     if (!f) return;
     this.busy.set(true);
-    this.api.paySalesInvoice(f.id, { paymentDate: this.payDate, amount: this.payAmount, paymentAccountCode: this.payAccount }).subscribe({
+    this.api.paySalesInvoice(f.id, { paymentDate: this.toIso(this.payDate), amount: this.payAmount, paymentAccountCode: this.payAccount }).subscribe({
       next: () => { this.toast.add({ severity: 'success', summary: 'Encaissement enregistré' }); this.payInvoice.set(null); this.busy.set(false); this.load(); },
       error: (e: unknown) => { this.toast.add({ severity: 'error', summary: 'Erreur', detail: this.err(e) }); this.busy.set(false); },
     });
@@ -179,4 +180,12 @@ export class VentesComponent implements OnInit {
     const m = anyE?.error?.message;
     return Array.isArray(m) ? m.join(', ') : m ?? 'Erreur inconnue';
   }
+  private toIso(date: Date | null): string {
+    if (!date) return '';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
 }

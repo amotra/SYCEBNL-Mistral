@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
@@ -25,7 +26,7 @@ const ENTRY_TYPES = [
 @Component({
   selector: 'app-registre',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule],
+  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule, DatePickerModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -39,7 +40,7 @@ const ENTRY_TYPES = [
             @for (t of types; track t.value) { <option [value]="t.value">{{ t.label }}</option> }
           </select>
           <input pInputText [(ngModel)]="rReference" placeholder="Référence (ex. RG-2025-001)" />
-          <input pInputText [(ngModel)]="rDate" placeholder="Date (AAAA-MM-JJ)" />
+          <p-datepicker [(ngModel)]="rDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date" />
           <input pInputText [(ngModel)]="rTitle" placeholder="Objet" />
         </div>
         <div class="row">
@@ -87,7 +88,7 @@ export class RegistreComponent implements OnInit {
   readonly entries = signal<RegistryEntryDto[]>([]);
   readonly busy = signal(false);
 
-  rType = 'MEMBRE'; rReference = ''; rDate = ''; rTitle = '';
+  rType = 'MEMBRE'; rReference = ''; rDate: Date | null = null; rTitle = '';
   rPerson = ''; rAmount = 0; rDocument = '';
   filterType = '';
 
@@ -106,7 +107,7 @@ export class RegistreComponent implements OnInit {
     this.busy.set(true);
     this.api.createRegistryEntry({
       entityId: this.entityId(), type: this.rType, reference: this.rReference,
-      entryDate: this.rDate, title: this.rTitle,
+      entryDate: this.toIso(this.rDate), title: this.rTitle,
       person: this.rPerson || undefined, amount: this.rAmount || undefined,
       documentRef: this.rDocument || undefined,
     }).subscribe({
@@ -135,4 +136,12 @@ export class RegistreComponent implements OnInit {
     const m = anyE?.error?.message;
     return Array.isArray(m) ? m.join(', ') : m ?? 'Erreur inconnue';
   }
+  private toIso(date: Date | null): string {
+    if (!date) return '';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
 }

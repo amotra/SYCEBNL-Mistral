@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
@@ -14,7 +15,7 @@ import { SessionStore } from '../../core/session.store';
 @Component({
   selector: 'app-stocks',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule],
+  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule, DatePickerModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -61,7 +62,7 @@ import { SessionStore } from '../../core/session.store';
           </div>
           <div class="field"><p-inputNumber [(ngModel)]="inQty" placeholder="Quantité" mode="decimal" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="inCost" placeholder="Coût unitaire (valorisation vénale si don)" mode="decimal" /></div>
-          <div class="field"><input pInputText [(ngModel)]="inDate" placeholder="Date (AAAA-MM-JJ)" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="inDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date" /></div>
           <p-button label="Enregistrer l'entrée" (onClick)="doIn()" [loading]="busy()" [disabled]="!inItemId" />
         </p-card>
         <p-card header="Sortie de stock">
@@ -78,7 +79,7 @@ import { SessionStore } from '../../core/session.store';
             </select>
           </div>
           <div class="field"><p-inputNumber [(ngModel)]="outQty" placeholder="Quantité" mode="decimal" /></div>
-          <div class="field"><input pInputText [(ngModel)]="outDate" placeholder="Date (AAAA-MM-JJ)" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="outDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date" /></div>
           <p-button label="Enregistrer la sortie" severity="warn" (onClick)="doOut()" [loading]="busy()" [disabled]="!outItemId" />
         </p-card>
       </div>
@@ -123,8 +124,8 @@ export class StocksComponent implements OnInit {
   readonly busy = signal(false);
 
   itCode = ''; itLabel = ''; itAccount = ''; itUnit = 'U';
-  inItemId = ''; inReason = 'ACHAT'; inQty = 0; inCost = 0; inDate = '';
-  outItemId = ''; outReason = 'DISTRIBUTION'; outQty = 0; outDate = '';
+  inItemId = ''; inReason = 'ACHAT'; inQty = 0; inCost = 0; inDate: Date | null = null;
+  outItemId = ''; outReason = 'DISTRIBUTION'; outQty = 0; outDate: Date | null = null;
 
   ngOnInit() { this.load(); }
 
@@ -151,7 +152,7 @@ export class StocksComponent implements OnInit {
     this.busy.set(true);
     this.api.stockIn({
       itemId: this.inItemId, quantity: this.inQty, unitCost: this.inCost,
-      movementDate: this.inDate, reason: this.inReason,
+      movementDate: this.toIso(this.inDate), reason: this.inReason,
     }).subscribe({
       next: () => { this.toast.add({ severity: 'success', summary: 'Entrée enregistrée (écriture passée)' }); this.busy.set(false); this.load(); },
       error: (e: unknown) => { this.toast.add({ severity: 'error', summary: 'Erreur', detail: this.err(e) }); this.busy.set(false); },
@@ -161,7 +162,7 @@ export class StocksComponent implements OnInit {
   doOut() {
     this.busy.set(true);
     this.api.stockOut({
-      itemId: this.outItemId, quantity: this.outQty, movementDate: this.outDate, reason: this.outReason,
+      itemId: this.outItemId, quantity: this.outQty, movementDate: this.toIso(this.outDate), reason: this.outReason,
     }).subscribe({
       next: () => { this.toast.add({ severity: 'success', summary: 'Sortie enregistrée (CMUP appliqué)' }); this.busy.set(false); this.load(); },
       error: (e: unknown) => { this.toast.add({ severity: 'error', summary: 'Erreur', detail: this.err(e) }); this.busy.set(false); },
@@ -178,4 +179,12 @@ export class StocksComponent implements OnInit {
     const m = anyE?.error?.message;
     return Array.isArray(m) ? m.join(', ') : m ?? 'Erreur inconnue';
   }
+  private toIso(date: Date | null): string {
+    if (!date) return '';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
 }

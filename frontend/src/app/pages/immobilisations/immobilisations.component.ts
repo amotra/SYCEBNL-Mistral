@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
@@ -14,7 +15,7 @@ import { SessionStore } from '../../core/session.store';
 @Component({
   selector: 'app-immobilisations',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule],
+  imports: [CommonModule, FormsModule, ButtonModule, CardModule, InputTextModule, InputNumberModule, TableModule, ToastModule, DatePickerModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -27,7 +28,7 @@ import { SessionStore } from '../../core/session.store';
           <div class="field"><input pInputText [(ngModel)]="code" placeholder="Code (ex. IMO-001)" /></div>
           <div class="field"><input pInputText [(ngModel)]="label" placeholder="Libellé" /></div>
           <div class="field"><input pInputText [(ngModel)]="accountCode" placeholder="Compte (ex. 222)" /></div>
-          <div class="field"><input pInputText [(ngModel)]="acquisitionDate" placeholder="Date d'acquisition (AAAA-MM-JJ)" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="acquisitionDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date d'acquisition" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="amount" placeholder="Montant" mode="decimal" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="usefulLifeYears" placeholder="Durée (années)" mode="decimal" [min]="1" /></div>
           <div class="field">
@@ -79,7 +80,7 @@ import { SessionStore } from '../../core/session.store';
 
       @if (disposalAsset()) {
         <p-card [header]="'Cession — ' + disposalAsset()!.label">
-          <div class="field"><input pInputText [(ngModel)]="disposalDate" placeholder="Date de cession (AAAA-MM-JJ)" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="disposalDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date de cession" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="disposalAmount" placeholder="Produit de cession" mode="decimal" /></div>
           <div class="field"><input pInputText [(ngModel)]="paymentAccountCode" placeholder="Compte de trésorerie (ex. 521)" /></div>
           <p-button label="Enregistrer la cession" severity="warn" (onClick)="confirmDisposal()" [loading]="busy()" />
@@ -103,9 +104,9 @@ export class ImmobilisationsComponent implements OnInit {
   readonly disposalAsset = signal<FixedAssetDto | null>(null);
   readonly busy = signal(false);
 
-  code = ''; label = ''; accountCode = ''; acquisitionDate = ''; amount = 0;
+  code = ''; label = ''; accountCode = ''; acquisitionDate: Date | null = null; amount = 0;
   usefulLifeYears = 5; postAcquisition = true;
-  disposalDate = ''; disposalAmount = 0; paymentAccountCode = '521';
+  disposalDate: Date | null = null; disposalAmount = 0; paymentAccountCode = '521';
 
   ngOnInit() { this.load(); }
 
@@ -124,7 +125,7 @@ export class ImmobilisationsComponent implements OnInit {
     this.busy.set(true);
     this.api.createAsset({
       entityId, code: this.code, label: this.label, accountCode: this.accountCode,
-      acquisitionDate: this.acquisitionDate, amount: this.amount, usefulLifeYears: this.usefulLifeYears,
+      acquisitionDate: this.toIso(this.acquisitionDate), amount: this.amount, usefulLifeYears: this.usefulLifeYears,
       postAcquisition: this.postAcquisition,
     }).subscribe({
       next: () => {
@@ -144,7 +145,7 @@ export class ImmobilisationsComponent implements OnInit {
 
   prepareDisposal(asset: FixedAssetDto) {
     this.disposalAsset.set(asset);
-    this.disposalDate = ''; this.disposalAmount = 0;
+    this.disposalDate = null; this.disposalAmount = 0;
   }
 
   confirmDisposal() {
@@ -152,7 +153,7 @@ export class ImmobilisationsComponent implements OnInit {
     if (!asset) return;
     this.busy.set(true);
     this.api.disposeAsset(asset.id, {
-      disposalDate: this.disposalDate, disposalAmount: this.disposalAmount,
+      disposalDate: this.toIso(this.disposalDate), disposalAmount: this.disposalAmount,
       paymentAccountCode: this.paymentAccountCode,
     }).subscribe({
       next: () => {
@@ -190,4 +191,12 @@ export class ImmobilisationsComponent implements OnInit {
     const m = anyE?.error?.message;
     return Array.isArray(m) ? m.join(', ') : m ?? 'Erreur inconnue';
   }
+  private toIso(date: Date | null): string {
+    if (!date) return '';
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
 }
