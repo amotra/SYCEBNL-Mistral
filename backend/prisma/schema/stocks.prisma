@@ -1,0 +1,46 @@
+// Module stocks & dons en nature — fiches de stock, mouvements CMUP, dons à distribuer
+// Références comptables SYCEBNL : 31 Biens liés à l'activité, 32 Marchandises et matières,
+// 33 Autres approvisionnements, 341/345 Dons en nature (non affectés / affectés),
+// 601-604 Achats, 6031-6035 Variations de stocks, 654 Dons en nature courants à distribuer,
+// 7542 Dons en nature courants reçus à distribuer, 401 Fournisseurs, 521 Banques, 571 Caisse.
+
+model StockItem {
+  id               String  @id @default(cuid())
+  tenantId         String
+  entityId         String
+  code             String
+  label            String
+  stockAccountCode String
+  unit             String  @default("U")
+  quantity         Float   @default(0)
+  unitCost         Float   @default(0)
+  donorId          String?
+  projectId        String?
+  isActive         Boolean @default(true)
+  createdAt        DateTime @default(now())
+
+  movements StockMovement[]
+
+  @@unique([tenantId, entityId, code])
+  @@index([tenantId, entityId])
+}
+
+model StockMovement {
+  id           String   @id @default(cuid())
+  tenantId     String
+  entityId     String
+  itemId       String
+  type         String
+  reason       String
+  quantity     Float
+  unitCost     Float
+  totalValue   Float
+  movementDate DateTime
+  counterparty String?
+  entryId      String?
+  createdAt    DateTime @default(now())
+
+  item StockItem @relation(fields: [itemId], references: [id])
+
+  @@index([tenantId, entityId, itemId, movementDate])
+}
