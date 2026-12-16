@@ -12,6 +12,7 @@ import { SessionStore } from '../../core/session.store';
     <div class="layout">
       <aside>
         <h2>SYCEBNL-ERP</h2>
+        <a routerLink="/dashboard" routerLinkActive="active">Tableau de bord</a>
         <a routerLink="/entities" routerLinkActive="active">Entités EBNL</a>
         <a routerLink="/fiscal-years" routerLinkActive="active">Exercices</a>
         <a routerLink="/entries" routerLinkActive="active">Saisie & Journaux</a>

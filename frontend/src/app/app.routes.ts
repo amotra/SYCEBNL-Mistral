@@ -17,6 +17,7 @@ import { MembresComponent } from './pages/membres/membres.component';
 import { RegistreComponent } from './pages/registre/registre.component';
 import { AnnexesComponent } from './pages/annexes/annexes.component';
 import { RapportBailleurComponent } from './pages/rapport-bailleur/rapport-bailleur.component';
+import { DashboardComponent } from './pages/dashboard/dashboard.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -25,7 +26,8 @@ export const routes: Routes = [
     component: ShellComponent,
     canActivate: [authGuard],
     children: [
-      { path: '', redirectTo: 'entities', pathMatch: 'full' },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: 'dashboard', component: DashboardComponent },
       { path: 'entities', component: EntitiesComponent },
       { path: 'fiscal-years', component: FiscalYearsComponent },
       { path: 'entries', component: EntriesComponent },

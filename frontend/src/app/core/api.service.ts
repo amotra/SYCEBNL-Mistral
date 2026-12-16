@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { lastValueFrom, Observable } from 'rxjs';
 
 export interface EntityDto {
   id: string;
@@ -109,6 +109,22 @@ export interface MemberContributionDto {
 export interface RegistryEntryDto {
   id: string; type: string; reference: string; entryDate: string; title: string;
   description: string | null; person: string | null; amount: number | null; documentRef: string | null;
+}
+
+export interface DashboardKpisDto {
+  entity: { id: string; name: string; type: string; system: string; currency: string };
+  fiscalYear: { id: string; code: string; startDate: string; endDate: string };
+  kpis: {
+    produits: number; charges: number; resultatNet: number; tresorerie: number;
+    creances: number; dettesFournisseurs: number; fondsDedies: number;
+    immobilisationsNet: number; equilibre: number;
+  };
+  payroll: { effectif: number; masseSalariale: number; coutEmployeur: number };
+  dons: { count: number; total: number };
+  budget: { lignes: number; totalBudget: number; totalSpent: number; tauxExecution: number | null };
+  chargesParClasse: Array<{ classe: string; montant: number }>;
+  produitsParClasse: Array<{ classe: string; montant: number }>;
+  derniersMouvements: Array<{ id: string; date: string; description: string; piece: string | null; journal: string }>;
 }
 
 export interface AnnexeHeader {
@@ -238,6 +254,31 @@ export class ApiService {
     return this.http.get<T>(`/api/reports/${name}`, {
       params: { entityId, fiscalYearId },
     });
+  }
+
+  // ===== Dashboard & exports =====
+  dashboardKpis(entityId: string, fiscalYearId: string): Observable<DashboardKpisDto> {
+    return this.http.get<DashboardKpisDto>('/api/reports/dashboard', { params: { entityId, fiscalYearId } });
+  }
+
+  async downloadReport(format: 'pdf' | 'excel', entityId: string, fiscalYearId: string, name?: string, donorId?: string) {
+    const params: Record<string, string> = { entityId, fiscalYearId };
+    if (name) params['name'] = name;
+    if (donorId) params['donorId'] = donorId;
+    const res = await lastValueFrom(
+      this.http.get(`/api/reports/${format}`, { params, responseType: 'arraybuffer' }),
+    );
+    return res as ArrayBuffer;
+  }
+
+  saveFile(content: ArrayBuffer, filename: string, mime: string) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   // ===== États financiers détaillés =====

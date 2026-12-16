@@ -21,6 +21,7 @@ import { SessionStore } from '../../core/session.store';
     } @else {
       <div class="no-print">
         <p-button label="Actualiser" icon="pi pi-refresh" [text]="true" (onClick)="load()" />
+        <p-button label="PDF" icon="pi pi-file-pdf" severity="danger" [outlined]="true" (onClick)="exportPdf()" />
         <p-button label="Imprimer" icon="pi pi-print" [text]="true" (onClick)="print()" />
       </div>
 
@@ -164,4 +165,14 @@ export class AnnexesComponent implements OnInit {
   }
 
   print() { window.print(); }
+
+  exportPdf() {
+    const entity = this.store.entity();
+    const fy = this.store.fiscalYearId();
+    if (!entity || !fy) return;
+    const name = this.isSmt() ? 'annexes-smt' : 'annexes';
+    this.api.downloadReport('pdf', entity.id, fy, name).then((buf) =>
+      this.api.saveFile(buf, `sycebnl-${name}-${entity.name.replace(/\s+/g, '-')}.pdf`, 'application/pdf'),
+    );
+  }
 }

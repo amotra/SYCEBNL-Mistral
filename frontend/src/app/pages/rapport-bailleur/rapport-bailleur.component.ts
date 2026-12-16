@@ -26,6 +26,7 @@ import { SessionStore } from '../../core/session.store';
           @for (d of donors(); track d.id) { <option [value]="d.id">{{ d.code }} — {{ d.name }}</option> }
         </select>
         <p-button label="Générer" (onClick)="load()" [disabled]="!donorId" />
+        <p-button label="PDF" icon="pi pi-file-pdf" severity="danger" [outlined]="true" (onClick)="exportPdf()" [disabled]="!donorId" />
         <p-button label="Imprimer / PDF" icon="pi pi-print" [text]="true" (onClick)="print()" [disabled]="!rapport()" />
       </div>
 
@@ -120,4 +121,13 @@ export class RapportBailleurComponent implements OnInit {
   }
 
   print() { window.print(); }
+
+  exportPdf() {
+    const entity = this.store.entity();
+    const fy = this.store.fiscalYearId();
+    if (!entity || !fy || !this.donorId) return;
+    this.api.downloadReport('pdf', entity.id, fy, 'bailleur', this.donorId).then((buf) =>
+      this.api.saveFile(buf, `sycebnl-rapport-bailleur-${entity.name.replace(/\s+/g, '-')}.pdf`, 'application/pdf'),
+    );
+  }
 }
