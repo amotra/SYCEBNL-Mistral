@@ -23,6 +23,8 @@ import { SessionStore } from '../../core/session.store';
         <a routerLink="/projets" routerLinkActive="active">Projets & Bailleurs</a>
         <a routerLink="/membres" routerLinkActive="active">Membres & Cotisations</a>
         <a routerLink="/registre" routerLinkActive="active">Registre des entités</a>
+        <a routerLink="/annexes" routerLinkActive="active">Annexes</a>
+        <a routerLink="/rapport-bailleur" routerLinkActive="active">Rapport bailleur</a>
         <a routerLink="/closing" routerLinkActive="active">Clôture</a>
         <a routerLink="/reports" routerLinkActive="active">États financiers</a>
         <div class="spacer"></div>

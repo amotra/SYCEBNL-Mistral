@@ -15,6 +15,8 @@ import { PaieComponent } from './pages/paie/paie.component';
 import { ProjetsComponent } from './pages/projets/projets.component';
 import { MembresComponent } from './pages/membres/membres.component';
 import { RegistreComponent } from './pages/registre/registre.component';
+import { AnnexesComponent } from './pages/annexes/annexes.component';
+import { RapportBailleurComponent } from './pages/rapport-bailleur/rapport-bailleur.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -35,6 +37,8 @@ export const routes: Routes = [
       { path: 'projets', component: ProjetsComponent },
       { path: 'membres', component: MembresComponent },
       { path: 'registre', component: RegistreComponent },
+      { path: 'annexes', component: AnnexesComponent },
+      { path: 'rapport-bailleur', component: RapportBailleurComponent },
       { path: 'closing', component: ClosingComponent },
       { path: 'reports', component: ReportsComponent },
     ],

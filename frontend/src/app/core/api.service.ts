@@ -111,6 +111,61 @@ export interface RegistryEntryDto {
   description: string | null; person: string | null; amount: number | null; documentRef: string | null;
 }
 
+export interface AnnexeHeader {
+  id: string; name: string; type: string; system?: string; ninea: string | null;
+  address: string | null; country: string; city?: string | null;
+}
+
+export interface AnnexesDto {
+  entity: AnnexeHeader;
+  fiscalYear: { id: string; code: string; startDate: string; endDate: string };
+  immobilisations: { lignes: Array<{ code: string; label: string; brut: number; amortissements: number; net: number }>; detail: unknown[]; totaux: { brut: number; amortissements: number; net: number } };
+  amortissementsExercice: { lignes: Array<{ code: string; label: string; accountCode: string; dotation: number; entryId: string | null }>; total: number };
+  creancesDettes: {
+    creances: Array<{ code: string; label: string; net: number }>;
+    dettes: Array<{ code: string; label: string; net: number }>;
+    personnel: Array<{ code: string; label: string; net: number }>;
+    etat: Array<{ code: string; label: string; net: number }>;
+    totaux: { creances: number; dettes: number };
+  };
+  fondsDedies: {
+    comptes: Array<{ code: string; label: string; net: number }>;
+    parBailleur: Array<{ code: string; name: string; montant: number }>;
+    total: number;
+  };
+  tresorerie: { comptes: Array<{ code: string; label: string; net: number }>; total: number };
+  masseSalariale: {
+    periodes: string[]; effectif: number; brut: number; cnssEmployee: number; cnssEmployer: number;
+    its: number; net: number; coutEmployeur: number;
+  };
+  donsRecus: { count: number; parNature: Array<{ nature: string; montant: number }>; total: number };
+}
+
+export interface AnnexesSmtDto {
+  entity: AnnexeHeader;
+  fiscalYear: { id: string; code: string; startDate: string; endDate: string };
+  tresorerieFinExercice: number;
+  livreTresorerie: Array<{ date: string; piece: string | null; description: string; entree: number; sortie: number }>;
+  creances: Array<{ code: string; label: string; net: number }>;
+  dettes: Array<{ code: string; label: string; net: number }>;
+  fonds: Array<{ code: string; label: string; net: number }>;
+}
+
+export interface RapportBailleurDto {
+  entete: {
+    entity: { name: string; ninea: string | null; address: string | null; country: string };
+    bailleur: { name: string; code: string; kind: string };
+    exercice: { code: string; startDate: string; endDate: string };
+    titre: string;
+  };
+  conventions: Array<{ grantNumber: string; category: string; currency: string; originalAmount: number | null; exchangeRate: number | null; totalAmount: number; received: number; status: string }>;
+  synthese: { totalEngage: number; fondsRecus: number; totalDepense: number; solde: number; tauxExecution: number | null };
+  depensesParNature: Array<{ code: string; label: string; montant: number }>;
+  depensesParProjet: Array<{ code: string; name: string; montant: number }>;
+  chronologie: Array<{ date: string; piece: string | null; description: string; projet: string | null; montant: number }>;
+  signatures: string[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -183,6 +238,19 @@ export class ApiService {
     return this.http.get<T>(`/api/reports/${name}`, {
       params: { entityId, fiscalYearId },
     });
+  }
+
+  // ===== États financiers détaillés =====
+  annexes(entityId: string, fiscalYearId: string): Observable<AnnexesDto> {
+    return this.http.get<AnnexesDto>('/api/reports/annexes', { params: { entityId, fiscalYearId } });
+  }
+
+  annexesSmt(entityId: string, fiscalYearId: string): Observable<AnnexesSmtDto> {
+    return this.http.get<AnnexesSmtDto>('/api/reports/annexes-smt', { params: { entityId, fiscalYearId } });
+  }
+
+  rapportBailleurFormate(entityId: string, donorId: string, fiscalYearId: string): Observable<RapportBailleurDto> {
+    return this.http.get<RapportBailleurDto>('/api/reports/bailleur-formate', { params: { entityId, donorId, fiscalYearId } });
   }
 
   // ===== Immobilisations =====
