@@ -25,8 +25,8 @@ import { SessionStore } from '../../core/session.store';
       <div class="grid">
         <p-card [header]="'Nouvel exercice — ' + (store.entity()?.name ?? '')">
           <div class="field"><input pInputText [(ngModel)]="code" placeholder="Code (ex. EX2026)" /></div>
-          <div class="field"><p-datepicker [(ngModel)]="startDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Début" /></div>
-          <div class="field"><p-datepicker [(ngModel)]="endDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Fin" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="startDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Début" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="endDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Fin" /></div>
           <p-button label="Créer l'exercice" (onClick)="create()" [loading]="busy()" />
           <p class="hint">12 périodes mensuelles sont créées automatiquement. L'exercice précédent doit être clôturé.</p>
         </p-card>
@@ -78,7 +78,14 @@ export class FiscalYearsComponent implements OnInit {
 
   create() {
     const entity = this.store.entity();
-    if (!entity || !this.code || !this.startDate || !this.endDate) return;
+    if (!entity?.id || !this.code || !this.startDate || !this.endDate) {
+      this.toast.add({
+        severity: 'warn',
+        summary: 'Formulaire incomplet',
+        detail: !entity?.id ? 'Sélectionnez d’abord une entité dans « Entités EBNL ».' : 'Renseignez le code et les deux dates.',
+      });
+      return;
+    }
     this.busy.set(true);
     this.api.createFiscalYear({ entityId: entity.id, code: this.code, startDate: this.toIso(this.startDate), endDate: this.toIso(this.endDate) }).subscribe({
       next: () => {

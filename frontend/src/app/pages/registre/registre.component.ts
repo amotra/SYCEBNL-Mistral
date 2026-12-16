@@ -40,7 +40,7 @@ const ENTRY_TYPES = [
             @for (t of types; track t.value) { <option [value]="t.value">{{ t.label }}</option> }
           </select>
           <input pInputText [(ngModel)]="rReference" placeholder="Référence (ex. RG-2025-001)" />
-          <p-datepicker [(ngModel)]="rDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date" />
+          <p-datepicker [(ngModel)]="rDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date" />
           <input pInputText [(ngModel)]="rTitle" placeholder="Objet" />
         </div>
         <div class="row">

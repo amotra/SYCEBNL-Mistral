@@ -62,7 +62,7 @@ import { SessionStore } from '../../core/session.store';
           </div>
           <div class="field"><p-inputNumber [(ngModel)]="inQty" placeholder="Quantité" mode="decimal" /></div>
           <div class="field"><p-inputNumber [(ngModel)]="inCost" placeholder="Coût unitaire (valorisation vénale si don)" mode="decimal" /></div>
-          <div class="field"><p-datepicker [(ngModel)]="inDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="inDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date" /></div>
           <p-button label="Enregistrer l'entrée" (onClick)="doIn()" [loading]="busy()" [disabled]="!inItemId" />
         </p-card>
         <p-card header="Sortie de stock">
@@ -79,7 +79,7 @@ import { SessionStore } from '../../core/session.store';
             </select>
           </div>
           <div class="field"><p-inputNumber [(ngModel)]="outQty" placeholder="Quantité" mode="decimal" /></div>
-          <div class="field"><p-datepicker [(ngModel)]="outDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date" /></div>
+          <div class="field"><p-datepicker [(ngModel)]="outDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date" /></div>
           <p-button label="Enregistrer la sortie" severity="warn" (onClick)="doOut()" [loading]="busy()" [disabled]="!outItemId" />
         </p-card>
       </div>

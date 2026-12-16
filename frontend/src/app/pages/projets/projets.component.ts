@@ -140,7 +140,7 @@ const GRANT_CATEGORIES = [
           }
         </div>
         <div class="row">
-          <p-datepicker [(ngModel)]="drDate" dateFormat="yy-mm-dd" [showIcon]="true" placeholder="Date de réception" />
+          <p-datepicker [(ngModel)]="drDate" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Date de réception" />
           <input pInputText [(ngModel)]="drPiece" placeholder="Réf. pièce comptable" />
           @if (drNature === 'SUBVENTION_PUBLIQUE') { <input pInputText [(ngModel)]="drConvention" placeholder="Réf. convention (obligatoire)" /> }
           <label class="chk"><input type="checkbox" [(ngModel)]="drPublic" /> Collecte publique / quête</label>
