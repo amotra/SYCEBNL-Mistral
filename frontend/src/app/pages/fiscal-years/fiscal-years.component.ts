@@ -6,6 +6,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { DatePickerModule } from 'primeng/datepicker';
 import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { ApiService, FiscalYearDto } from '../../core/api.service';
@@ -14,7 +15,7 @@ import { SessionStore } from '../../core/session.store';
 @Component({
   selector: 'app-fiscal-years',
   standalone: true,
-  imports: [DatePipe, FormsModule, ButtonModule, CardModule, InputTextModule, TableModule, ToastModule, DatePickerModule],
+  imports: [DatePipe, FormsModule, ButtonModule, CardModule, InputTextModule, TableModule, TagModule, ToastModule, DatePickerModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -31,17 +32,24 @@ import { SessionStore } from '../../core/session.store';
           <p class="hint">12 périodes mensuelles sont créées automatiquement. L'exercice précédent doit être clôturé.</p>
         </p-card>
         <p-card header="Exercices">
-          <p-table [value]="years()" dataKey="id" selectionMode="single" (selectionChange)="select($any($event))">
+          <p-table [value]="years()">
             <ng-template pTemplate="header">
-              <tr><th>Code</th><th>Du</th><th>Au</th><th>Statut</th><th>Périodes</th></tr>
+              <tr><th>Code</th><th>Du</th><th>Au</th><th>Statut</th><th>Périodes</th><th></th></tr>
             </ng-template>
             <ng-template pTemplate="body" let-y>
-              <tr [pSelectableRow]="true">
+              <tr [class.active-row]="store.fiscalYearId() === y.id">
                 <td>{{ y.code }}</td>
                 <td>{{ y.startDate | date: 'shortDate' }}</td>
                 <td>{{ y.endDate | date: 'shortDate' }}</td>
                 <td>{{ statusLabel(y.status) }}</td>
                 <td>{{ openPeriods(y) }} / {{ y.periods.length }} ouvertes</td>
+                <td>
+                  @if (store.fiscalYearId() === y.id) {
+                    <p-tag value="Actif" severity="success" icon="pi pi-check-circle" [rounded]="true" />
+                  } @else {
+                    <p-button label="Activer" icon="pi pi-power-off" size="small" [outlined]="true" (onClick)="select(y)" />
+                  }
+                </td>
               </tr>
             </ng-template>
           </p-table>
@@ -52,7 +60,8 @@ import { SessionStore } from '../../core/session.store';
   styles: [
     `.grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; align-items: start; }
      .field { margin-bottom: 0.75rem; }
-     .hint { color: var(--text-color-secondary); font-size: 0.85rem; }`,
+     .hint { color: var(--text-color-secondary); font-size: 0.85rem; }
+     :host ::ng-deep tr.active-row td { background: rgba(59, 130, 246, 0.08); }`,
   ],
 })
 export class FiscalYearsComponent implements OnInit {
@@ -102,7 +111,8 @@ export class FiscalYearsComponent implements OnInit {
   }
 
   select(year: FiscalYearDto) {
-    this.store.fiscalYearId.set(year.id);
+    this.store.setFiscalYear(year.id, year.code);
+    this.toast.add({ severity: 'success', summary: 'Exercice activé', detail: year.code + ' — utilisé par tous les modules' });
   }
 
   openPeriods(year: FiscalYearDto): number {
