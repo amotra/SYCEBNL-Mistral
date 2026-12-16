@@ -12,7 +12,8 @@ développement. De la saisie comptable à la clôture des comptes annuels.
 | `frontend/` | Angular 18 + PrimeNG 18 : saisie, journaux, exercices, clôture, états |
 | `skills/sycebnl-comptabilite/` | Skill métier : Acte uniforme SYCEBNL (JO OHADA 22/02/2023) OCR, guide d'application (22 cas corrigés), plan de comptes, modèles d'états |
 | `docs/architecture.md` | Architecture technique et cycle de clôture |
-| `install.bat` | Installation des prérequis et lancement (Windows) |
+| `install.bat` | Installation des prérequis puis lancement (Windows) |
+| `start.bat` | Démarrage seul, sans réinstallation (Windows) |
 
 ## Fonctionnalités livrées
 
@@ -29,9 +30,13 @@ développement. De la saisie comptable à la clôture des comptes annuels.
 les prérequis (Node.js LTS via winget ; base de données via Docker en
 priorité, sinon PostgreSQL local), crée l'utilisateur et la base `sycebnl`,
 installe les dépendances backend et frontend, applique les migrations
-Prisma, puis lance l'API (http://localhost:3000) et l'interface
-(http://localhost:4200) dans deux fenêtres. Idempotent : relancez-le pour
-simplement relancer l'application.
+Prisma, puis lance l'application via `start.bat` : API
+(http://localhost:3000) et interface (http://localhost:4200) dans deux
+fenêtres. Idempotent : relancez-le sans risque.
+
+Les fois suivantes, double-cliquez directement sur `start.bat` : il démarre
+la base de données (Docker ou PostgreSQL local), vérifie l'installation,
+applique les migrations Prisma puis lance l'API et l'interface.
 
 **Linux / macOS** : voir `docs/architecture.md`.
 
