@@ -89,7 +89,13 @@ export class EntitiesComponent implements OnInit {
       this.entities.set(list);
       const current = this.store.entity();
       if (current) {
-        this.selected.set(list.find((e) => e.id === current.id) ?? null);
+        const found = list.find((e) => e.id === current.id) ?? null;
+        if (found) {
+          this.selected.set(found);
+          this.store.setEntity(found);
+        } else {
+          this.selected.set(current);
+        }
       }
     });
   }
@@ -113,9 +119,8 @@ export class EntitiesComponent implements OnInit {
   }
 
   select(entity: EntityDto | null) {
-    this.selected.set(entity);
-    this.store.entity.set(entity);
-    this.store.fiscalYearId.set('');
+    this.store.setEntity(entity);
+    this.selected.set(this.store.entity());
   }
 
   typeLabel(type: string): string {
