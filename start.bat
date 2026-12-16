@@ -55,6 +55,19 @@ if "!DB_READY!"=="0" (
             echo     Demarrez le service PostgreSQL puis relancez ce script.
             goto :fail
         )
+        echo [2/4] PostgreSQL local repond, verification de l'authentification...
+        where psql >nul 2>nul
+        if not errorlevel 1 (
+            set "PGPASSWORD=sycebnl"
+            psql -U sycebnl -h localhost -d sycebnl -c "SELECT 1" >nul 2>nul
+            if errorlevel 1 (
+                set "PGPASSWORD="
+                echo [2/4] L'authentification "sycebnl/sycebnl" echoue sur PostgreSQL local.
+                echo     Relancez install.bat pour realigner le mot de passe, ou utilisez Docker.
+                goto :fail
+            )
+            set "PGPASSWORD="
+        )
         echo [2/4] PostgreSQL local OK.
     ) else (
         echo [2/4] Ni Docker ni PostgreSQL detectes : lancez d'abord install.bat.

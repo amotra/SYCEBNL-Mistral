@@ -158,10 +158,25 @@ if errorlevel 1 (
     exit /b 1
 )
 psql -U postgres -h localhost -c "CREATE USER sycebnl WITH PASSWORD 'sycebnl'" 2>nul
-if errorlevel 1 echo     (utilisateur sycebnl deja existant, ignore)
+if errorlevel 1 echo     (utilisateur sycebnl deja existant, mise a jour du mot de passe)
+rem Le mot de passe est realigne sur celui du backend\.env, meme si le role existait deja.
+psql -U postgres -h localhost -c "ALTER USER sycebnl WITH PASSWORD 'sycebnl'"
+if errorlevel 1 (
+    echo     Impossible de definir le mot de passe de "sycebnl".
+    exit /b 1
+)
 psql -U postgres -h localhost -c "ALTER USER sycebnl CREATEDB" >nul 2>nul
 psql -U postgres -h localhost -c "CREATE DATABASE sycebnl OWNER sycebnl" 2>nul
 if errorlevel 1 echo     (base sycebnl deja existante, ignore)
+echo     Verification de la connexion avec les identifiants du backend...
+set "PGPASSWORD=sycebnl"
+psql -U sycebnl -h localhost -d sycebnl -c "SELECT 1" >nul 2>nul
+if errorlevel 1 (
+    echo     La connexion "sycebnl/sycebnl" echoue malgre la mise a jour du mot de passe.
+    echo     Verifiez pg_hba.conf ^(methode d'authentification sur localhost^) puis relancez.
+    exit /b 1
+)
+set "PGPASSWORD="
 echo     Utilisateur et base "sycebnl" prets.
 exit /b 0
 
