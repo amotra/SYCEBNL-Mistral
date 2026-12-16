@@ -39,6 +39,7 @@ if not errorlevel 1 (
     if not errorlevel 1 (
         set "DB_MODE=docker"
         echo [2/5] Docker detecte : la base PostgreSQL 16 sera demarree via docker compose.
+        call :check_port_5432
         docker compose up -d db
         if errorlevel 1 (
             echo     Echec du demarrage du conteneur "db".
@@ -135,12 +136,27 @@ echo     Node.js installe. Fermez et rouvrez ce script pour actualiser le PATH.
 pause
 exit /b 1
 
+rem ============================================================
+rem Collision de port : un PostgreSQL local peut occuper le 5432
+rem ============================================================
+:check_port_5432
+set "PID5432="
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:"TCP.*:5432 .*LISTENING"') do set "PID5432=%%p"
+if not defined PID5432 exit /b 0
+tasklist /FI "PID eq !PID5432!" 2>nul | findstr /i "docker vpnkit wslrelay" >nul
+if not errorlevel 1 exit /b 0
+echo     ATTENTION : le port 5432 est deja occupe par un processus non-Docker ^(PID !PID5432!^).
+echo     Prisma risque de se connecter a un PostgreSQL LOCAL au lieu du conteneur,
+echo     d'ou des erreurs P1000. Arretez le service "postgresql" dans services.msc
+echo     ^(ou verifiez avec : netstat -ano ^| findstr :5432^) puis relancez ce script.
+exit /b 0
+
 :wait_db_docker
 echo     Attente de PostgreSQL ^(docker^)...
 set /a TRIES=0
 :wait_loop_docker
 docker compose exec -T db pg_isready -U sycebnl >nul 2>nul
-if not errorlevel 1 exit /b 0
+if not errorlevel 1 goto :docker_auth_ok
 set /a TRIES+=1
 if !TRIES! geq 30 (
     echo     PostgreSQL ne repond pas apres 30 tentatives.
@@ -148,6 +164,18 @@ if !TRIES! geq 30 (
 )
 timeout /t 2 /nobreak >nul
 goto wait_loop_docker
+
+:docker_auth_ok
+echo     Verification des identifiants du conteneur...
+docker compose exec -T db psql "postgresql://sycebnl:sycebnl@localhost:5432/sycebnl" -c "SELECT 1" >nul 2>nul
+if errorlevel 1 (
+    echo     Le conteneur refuse les identifiants sycebnl/sycebnl : le volume pgdata
+    echo     provient d'une initialisation anterieure avec d'autres identifiants.
+    echo     Reinitialisez la base avec : docker compose down -v   ^(efface les donnees^)
+    echo     puis relancez ce script.
+    exit /b 1
+)
+exit /b 0
 
 :setup_local_db
 echo     Mot de passe de l'utilisateur "postgres" requis une seule fois.
