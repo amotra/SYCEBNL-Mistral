@@ -38,6 +38,10 @@ class CreateEntityDto {
 
   @IsOptional()
   @IsString()
+  ninea?: string;
+
+  @IsOptional()
+  @IsString()
   currency?: string;
 
   @IsOptional()

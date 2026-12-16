@@ -68,6 +68,7 @@ model Entity {
   country  String      @default("CI")
   city     String?
   address  String?
+  ninea    String?
   fiscalYearEndMonth Int @default(12)
   isActive Boolean     @default(true)
   createdAt DateTime   @default(now())

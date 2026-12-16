@@ -10,6 +10,7 @@ export interface CreateEntityInput {
   country?: string;
   city?: string;
   address?: string;
+  ninea?: string;
   currency?: string;
   fiscalYearEndMonth?: number;
 }
@@ -32,6 +33,7 @@ export class EntitiesService {
         country: input.country ?? 'CI',
         city: input.city,
         address: input.address,
+        ninea: input.ninea,
         currency: input.currency ?? 'XOF',
         fiscalYearEndMonth: input.fiscalYearEndMonth ?? 12,
       },
