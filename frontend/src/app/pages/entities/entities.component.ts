@@ -5,6 +5,7 @@ import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { ApiService, EntityDto } from '../../core/api.service';
@@ -13,7 +14,7 @@ import { SessionStore } from '../../core/session.store';
 @Component({
   selector: 'app-entities',
   standalone: true,
-  imports: [FormsModule, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, ToastModule],
+  imports: [FormsModule, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule, ToastModule],
   providers: [MessageService],
   template: `
     <p-toast />
@@ -30,16 +31,26 @@ import { SessionStore } from '../../core/session.store';
         <p-button label="Créer (installe le plan comptable SYCEBNL)" (onClick)="create()" [loading]="busy()" />
       </p-card>
       <p-card header="Entités de l'organisation">
-        <p-table [value]="entities()" dataKey="id" selectionMode="single" (selectionChange)="select($any($event))">
+        <p-table [value]="entities()">
           <ng-template pTemplate="header">
-            <tr><th>Nom</th><th>Type</th><th>Régime</th><th>Devise</th></tr>
+            <tr><th>Nom</th><th>Type</th><th>Régime</th><th>Devise</th><th>Statut</th><th></th></tr>
           </ng-template>
           <ng-template pTemplate="body" let-e>
-            <tr [pSelectableRow]="true">
+            <tr [class.active-row]="store.entity()?.id === e.id">
               <td>{{ e.name }}</td>
               <td>{{ typeLabel(e.type) }}</td>
               <td>{{ e.system === 'SMT' ? 'SMT' : 'Système normal' }}</td>
               <td>{{ e.currency }}</td>
+              <td>
+                @if (store.entity()?.id === e.id) {
+                  <p-tag value="Active" severity="success" icon="pi pi-check-circle" [rounded]="true" />
+                }
+              </td>
+              <td>
+                @if (store.entity()?.id !== e.id) {
+                  <p-button label="Activer" icon="pi pi-power-off" size="small" [outlined]="true" (onClick)="select(e)" />
+                }
+              </td>
             </tr>
           </ng-template>
         </p-table>
@@ -53,12 +64,13 @@ import { SessionStore } from '../../core/session.store';
     `.grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; align-items: start; }
      .field { margin-bottom: 0.75rem; }
      .field input, .field p-select { width: 100%; }
-     .hint { color: var(--text-color-secondary); }`,
+     .hint { color: var(--text-color-secondary); }
+     :host ::ng-deep tr.active-row td { background: rgba(59, 130, 246, 0.08); }`,
   ],
 })
 export class EntitiesComponent implements OnInit {
   private readonly api = inject(ApiService);
-  private readonly store = inject(SessionStore);
+  readonly store = inject(SessionStore);
   private readonly toast = inject(MessageService);
 
   readonly entities = signal<EntityDto[]>([]);
